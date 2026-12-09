@@ -25,10 +25,10 @@ public sealed class MortalPanel
 
         Root = new PanelContainer { Visible = false };
         Root.SetAnchorsPreset(Control.LayoutPreset.CenterRight);
-        Root.OffsetLeft = -450;
+        Root.OffsetLeft = -470;
         Root.OffsetRight = -22;
-        Root.OffsetTop = -240;
-        Root.OffsetBottom = 240;
+        Root.OffsetTop = -280;
+        Root.OffsetBottom = 280;
 
         var style = new StyleBoxFlat
         {
@@ -186,6 +186,51 @@ public sealed class MortalPanel
                     _titleLabel.Text = "山风茶棚";
                     _descLabel.Text = "茶壶正冒着白烟。坐下喝碗山泉热茶，歇歇脚、回满气血。";
                     AddActionButton("喝一碗热茶 (回满气血)", "drink-tea", true);
+                    break;
+
+                case "smithy":
+                    _titleLabel.Text = "打铁铺 · 铁匠坊";
+                    _descLabel.Text = state.ForgeHeated
+                        ? "砖炉炭火烧得通红，铁胚正合火候！上铁砧锻打淬火可得 11 铜钱。"
+                        : "风箱旁堆着硬木炭。先鼓风添炭把炉火烧旺，再替坊邻锻打农具铁器。";
+                    AddActionButton("鼓风添炭", "stoke", !state.ForgeHeated);
+                    AddActionButton("锻打成器 (+11铜钱)", "forge", state.ForgeHeated);
+                    break;
+
+                case "apothecary":
+                    _titleLabel.Text = "回春药铺 · 百草堂";
+                    _descLabel.Text = "檐下草药飘香，百子柜整整齐齐。可帮苏大夫分拣草药挣工钱，或抓药煎一碗安神汤回满气血。";
+                    AddActionButton("分拣草药 (+7铜钱)", "sort-herbs", true);
+                    AddActionButton("抓药煎汤 (-5铜钱，满血)", "brew", state.Coins >= 5);
+                    break;
+
+                case "tavern":
+                    _titleLabel.Text = "望山酒肆";
+                    _descLabel.Text = "二层酒楼灯笼高挂，酒幌随风轻摆。温一壶三秋青梅酒回满气血，或向往来客商打听山野传闻。";
+                    AddActionButton("打听山野传闻", "rumor", true);
+                    AddActionButton("温壶青梅酒 (-6铜钱，满血)", "drink-wine", state.Coins >= 6);
+                    break;
+
+                case "well":
+                    _titleLabel.Text = "辘轳古井";
+                    _descLabel.Text = "青石井栏被井绳磨得圆润发亮。摇起辘轳汲一桶山泉清冽井水，洗尘解乏、气血回满。";
+                    AddActionButton("摇辘轳打水 (回满气血)", "draw-water", true);
+                    break;
+
+                case "mill":
+                    _titleLabel.Text = "石磨晒谷场";
+                    _descLabel.Text = "竹匾里铺满金黄稻谷与红椒。可将稻谷推磨碾成精米卖得高价（11铜钱），或帮忙翻晒竹匾稻谷。";
+                    AddActionButton("推磨碾米 (1稻谷→+11铜钱)", "grind", state.Rice > 0);
+                    AddActionButton("翻晒竹匾 (+5铜钱)", "dry-grain", true);
+                    break;
+
+                case "shrine":
+                    _titleLabel.Text = "土地祠 · 红绸古树";
+                    _descLabel.Text = string.IsNullOrEmpty(state.FortuneSign)
+                        ? "青石小祠前香烟袅袅，旁有百年老银杏垂满红绸。不妨上炷清香，求一支古坊竹签。"
+                        : $"今日签文：{state.FortuneSign}\n古树红绸轻拂，可再上香祈福或诚心叩拜。";
+                    AddActionButton("上香求签 (-2铜钱)", "pray", state.Coins >= 2);
+                    AddActionButton("诚心叩拜 (免费求签)", "bow", true);
                     break;
 
                 case "mirror":

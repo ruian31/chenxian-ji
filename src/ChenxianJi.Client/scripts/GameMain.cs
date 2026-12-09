@@ -214,9 +214,9 @@ public sealed partial class GameMain : Node3D
         else if (@event is InputEventMouseButton mb && mb.Pressed)
         {
             if (mb.ButtonIndex == MouseButton.WheelUp)
-                _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 26.0f);
+                _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 34.0f);
             else if (mb.ButtonIndex == MouseButton.WheelDown)
-                _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 26.0f);
+                _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 34.0f);
             else if (mb.ButtonIndex == MouseButton.Left && !IsAnyModalOpen())
                 _queuedAction = ActionKind.SwordSlash;
         }
@@ -375,6 +375,25 @@ public sealed partial class GameMain : Node3D
             puff.Position = _sanctuary.TeaPotPos + new Vector3(MathF.Sin(_animTime * 2f + i) * 0.07f, 0.16f + rise * 0.72f, 0f);
             puff.Scale = Vector3.One * (0.6f + rise * 0.9f);
         }
+
+        // Expanded ancient town life animations
+        _sanctuary.WaterwheelRotor.RotateX(dt * 0.72f);
+
+        for (int i = 0; i < _sanctuary.IncensePuffs.Count; i++)
+        {
+            var puff = _sanctuary.IncensePuffs[i];
+            var rise = (_animTime * 0.28f + i * 0.20f) % 1f;
+            puff.Position = _sanctuary.ShrineIncensePos + new Vector3(MathF.Sin(_animTime * 1.4f + i * 1.1f) * 0.10f, 0.14f + rise * 1.25f, MathF.Cos(_animTime * 1.2f + i) * 0.05f);
+            puff.Scale = Vector3.One * (0.5f + rise * 1.15f);
+        }
+
+        _sanctuary.ForgeFireLight.LightEnergy = 1.80f + MathF.Sin(_animTime * 9.5f) * 0.24f + MathF.Sin(_animTime * 17.3f) * 0.12f;
+
+        for (int i = 0; i < _sanctuary.SwayingClothRacks.Count; i++)
+        {
+            var rack = _sanctuary.SwayingClothRacks[i];
+            rack.Rotation = new Vector3(0f, rack.Rotation.Y, MathF.Sin(_animTime * 1.6f + i * 1.4f) * 0.028f);
+        }
     }
 
     private void UpdateMortalWorldVisuals(MortalStateView state)
@@ -506,7 +525,7 @@ public sealed partial class GameMain : Node3D
             }
             else
             {
-                _coinsLabel.Text = $"铜钱 {mortal.Coins}   稻谷 {mortal.Rice}   鲜鱼 {mortal.Fish}   生计 {mortal.CompletedTasks.Count}/5";
+                _coinsLabel.Text = $"铜钱 {mortal.Coins}   稻谷 {mortal.Rice}   鲜鱼 {mortal.Fish}   生计 {mortal.CompletedTasks.Count}/{MortalRules.Tasks.Count}";
             }
 
             UpdateNearbyPrompt(localActor.X, localActor.Z);
@@ -651,7 +670,7 @@ public sealed partial class GameMain : Node3D
         _realmLabel = CreateLabel("尚未入世 · 凡人", 14, new Color(0.98f, 0.90f, 0.68f));
         goalBox.AddChild(_realmLabel);
 
-        _coinsLabel = CreateLabel("铜钱 12   稻谷 0   鲜鱼 0   生计 0/5", 13, new Color(0.88f, 0.91f, 0.94f));
+        _coinsLabel = CreateLabel($"铜钱 12   稻谷 0   鲜鱼 0   生计 0/{MortalRules.Tasks.Count}", 13, new Color(0.88f, 0.91f, 0.94f));
         goalBox.AddChild(_coinsLabel);
 
         // Top-right quick buttons (Zone Switch + 17-Beast Codex)

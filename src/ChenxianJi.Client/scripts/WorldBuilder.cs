@@ -16,9 +16,14 @@ public sealed class SanctuaryVisualRefs
     public required MeshInstance3D FishingRipple;
     public required List<Node3D> KoiFish;
     public required List<MeshInstance3D> TeaSteamPuffs;
+    public required List<MeshInstance3D> IncensePuffs;
+    public required Node3D WaterwheelRotor;
+    public required OmniLight3D ForgeFireLight;
+    public required List<Node3D> SwayingClothRacks;
     public required MeshInstance3D TeleportRune;
     public required Vector3 PondCenter;
     public required Vector3 TeaPotPos;
+    public required Vector3 ShrineIncensePos;
     public required Vector3 FloatRestPos;
 }
 
@@ -106,9 +111,12 @@ public static class WorldBuilder
 
         // Shared Normal-Mapped PBR ground materials
         var courtyardStone = ArtKit.CreateCourtyardStoneMat(new Vector2(6.5f, 5.0f));
-        var sageMeadow = ArtKit.CreateSageMeadowMat(new Vector2(7f, 6f));
-        var earthPath = ArtKit.CreateEarthPathMat(new Vector2(2.6f, 7f));
-        var earthCross = ArtKit.CreateEarthPathMat(new Vector2(7f, 1.4f));
+        var flagstoneMain = ArtKit.CreateCourtyardStoneMat(new Vector2(2.4f, 16.0f));
+        var flagstoneCross = ArtKit.CreateCourtyardStoneMat(new Vector2(9.6f, 1.5f));
+        var flagstonePlaza = ArtKit.CreateCourtyardStoneMat(new Vector2(5.2f, 4.4f));
+        var sageMeadow = ArtKit.CreateSageMeadowMat(new Vector2(12f, 10f));
+        var earthPath = ArtKit.CreateEarthPathMat(new Vector2(2.6f, 9f));
+        var earthCross = ArtKit.CreateEarthPathMat(new Vector2(9f, 1.6f));
         var arenaPlanks = ArtKit.CreateWoodPlankMat(new Vector2(4.5f, 3.0f));
         var cliffRockMat = MakeMat(new Color(0.28f, 0.35f, 0.42f), 0.92f);
         var snowDriftMat = MakeMat(new Color(0.89f, 0.92f, 0.95f), 0.86f);
@@ -118,33 +126,53 @@ public static class WorldBuilder
             speed: 0.45f,
             scale: 4.5f);
 
-        // 2. Ground terraces + sunken river + Blender arched stone bridge
-        AddBox(root, new Vector3(0, -0.35f, -10.5f), new Vector3(48, 0.7f, 22), courtyardStone);
-        AddBox(root, new Vector3(0, -0.35f, 15.2f), new Vector3(48, 0.7f, 23), sageMeadow);
+        // 2. Ground terraces + extended mountain stream + Blender arched stone bridge
+        AddBox(root, new Vector3(0, -0.35f, -10.5f), new Vector3(50, 0.7f, 22), courtyardStone);
+        // Snowy cliff flanks bordering the northern cultivator plaza
+        AddBox(root, new Vector3(-31.5f, -0.35f, -10.5f), new Vector3(15, 0.7f, 22), cliffRockMat);
+        AddBox(root, new Vector3(31.5f, -0.35f, -10.5f), new Vector3(15, 0.7f, 22), cliffRockMat);
+        // Expanded South Ancient Mortal Valley (78m wide x 45m deep, X in [-39, 39], Z in [3.5, 48.5])
+        AddBox(root, new Vector3(0, -0.35f, 26.0f), new Vector3(78, 0.7f, 45), sageMeadow);
 
-        AddBox(root, new Vector3(0, -0.72f, 2.2f), new Vector3(48, 0.3f, 4.4f), MakeMat(new Color(0.16f, 0.22f, 0.26f), 0.95f));
-        AddWaterPlane(root, new Vector3(0, -0.22f, 2.2f), new Vector2(48f, 3.8f), streamWaterMat);
+        AddBox(root, new Vector3(0, -0.72f, 2.2f), new Vector3(78, 0.3f, 4.4f), MakeMat(new Color(0.16f, 0.22f, 0.26f), 0.95f));
+        AddWaterPlane(root, new Vector3(0, -0.22f, 2.2f), new Vector2(78f, 3.8f), streamWaterMat);
         var bankMat = MakeMat(new Color(0.54f, 0.59f, 0.60f), 0.86f);
-        AddBox(root, new Vector3(0, -0.05f, 0.35f), new Vector3(48, 0.36f, 0.42f), bankMat);
-        AddBox(root, new Vector3(0, -0.05f, 4.05f), new Vector3(48, 0.36f, 0.42f), bankMat);
+        AddBox(root, new Vector3(0, -0.05f, 0.35f), new Vector3(78, 0.36f, 0.42f), bankMat);
+        AddBox(root, new Vector3(0, -0.05f, 4.05f), new Vector3(78, 0.36f, 0.42f), bankMat);
 
         // Blender 4.5 Arched Stone Bridge (青石拱桥)
         PlaceBlenderAsset(root, "stone_bridge", new Vector3(0, 0, 2.2f), 0f, Vector3.One);
 
-        // Soft normal-mapped earth roads + stone curb stones
-        AddBox(root, new Vector3(0, 0.012f, 11.4f), new Vector3(4.5f, 0.03f, 15.2f), earthPath);
-        AddBox(root, new Vector3(0, 0.014f, 8.6f), new Vector3(26.0f, 0.03f, 2.8f), earthCross);
-        AddBox(root, new Vector3(5.6f, 0.014f, 14.8f), new Vector3(11.6f, 0.03f, 2.2f), earthCross);
-        AddBox(root, new Vector3(-4.2f, 0.014f, 16.5f), new Vector3(9.6f, 0.03f, 1.8f), earthCross);
-        AddBox(root, new Vector3(5.8f, 0.014f, 19.6f), new Vector3(11.2f, 0.03f, 2.0f), earthCross);
+        // Layered road & plaza heights (strictly separated to prevent Z-fighting anywhere)
+        // Layer 1 (top 0.010): E-W earth lanes
+        AddBox(root, new Vector3(0, 0.005f, 8.6f), new Vector3(34.0f, 0.010f, 2.8f), earthCross);
+        AddBox(root, new Vector3(10.8f, 0.005f, 14.8f), new Vector3(21.6f, 0.010f, 2.3f), earthCross);
+        AddBox(root, new Vector3(9.8f, 0.005f, 19.6f), new Vector3(19.6f, 0.010f, 2.1f), earthCross);
+        AddBox(root, new Vector3(12.2f, 0.005f, 33.4f), new Vector3(23.5f, 0.010f, 2.4f), earthCross);
+        AddBox(root, new Vector3(-4.2f, 0.005f, 16.5f), new Vector3(9.6f, 0.010f, 1.8f), earthCross);
+        AddBox(root, new Vector3(-12.5f, 0.005f, 26.8f), new Vector3(24.0f, 0.010f, 2.3f), earthCross);
+        AddBox(root, new Vector3(-10.5f, 0.005f, 35.8f), new Vector3(21.0f, 0.010f, 2.2f), earthCross);
+        // Layer 2 (top 0.016): N-S earth lane & west residential courtyard
+        AddBox(root, new Vector3(-15.8f, 0.008f, 20.6f), new Vector3(2.5f, 0.016f, 24.5f), earthPath);
+        AddBox(root, new Vector3(-24.8f, 0.008f, 28.2f), new Vector3(8.5f, 0.016f, 5.2f), earthCross);
+        // Layer 3 (top 0.022): East flagstone cross street (starts east of Village Square X=9.9 to avoid overlap)
+        AddBox(root, new Vector3(19.8f, 0.011f, 25.4f), new Vector3(19.8f, 0.022f, 3.0f), flagstoneCross);
+        // Layer 4 (top 0.028): N-S ancient flagstone avenues (青石古街 & 东坊商街)
+        AddBox(root, new Vector3(0, 0.014f, 24.0f), new Vector3(4.6f, 0.028f, 39.8f), flagstoneMain);
+        AddBox(root, new Vector3(17.4f, 0.014f, 21.8f), new Vector3(3.2f, 0.028f, 26.8f), flagstoneMain);
+        // Layer 5 (top 0.034): Raised flagstone plazas (Spirit Mirror round plaza & Village Well/Mill Square)
+        AddCylinder(root, new Vector3(0, 0.017f, 17.2f), 4.1f, 0.034f, flagstonePlaza, segments: 16);
+        AddBox(root, new Vector3(1.5f, 0.017f, 27.2f), new Vector3(16.8f, 0.034f, 7.6f), flagstonePlaza);
 
+        // Stone curb stones lining the central ancient flagstone avenue
         var curbMat = MakeMat(new Color(0.72f, 0.69f, 0.61f), 0.88f);
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < 32; i++)
         {
-            var pz = 4.9f + i * 1.15f;
-            if (MathF.Abs(pz - 8.6f) < 1.6f || MathF.Abs(pz - 14.8f) < 1.2f) continue;
-            AddBox(root, new Vector3(-2.42f, 0.045f, pz), new Vector3(0.32f, 0.08f, 0.72f), curbMat);
-            AddBox(root, new Vector3(2.42f, 0.045f, pz), new Vector3(0.32f, 0.08f, 0.72f), curbMat);
+            var pz = 4.9f + i * 1.18f;
+            if (MathF.Abs(pz - 8.6f) < 1.7f || MathF.Abs(pz - 17.2f) < 4.2f || MathF.Abs(pz - 27.2f) < 4.2f || MathF.Abs(pz - 35.8f) < 1.6f || MathF.Abs(pz - 38.6f) < 1.2f)
+                continue;
+            AddBox(root, new Vector3(-2.44f, 0.045f, pz), new Vector3(0.32f, 0.08f, 0.72f), curbMat);
+            AddBox(root, new Vector3(2.44f, 0.045f, pz), new Vector3(0.32f, 0.08f, 0.72f), curbMat);
         }
 
         // 3. NORTH CULTIVATOR PLAZA: Hexagram Array + Blender Pavilions (任务殿 / 云津仙楼) + Sparring Deck
@@ -199,18 +227,123 @@ public static class WorldBuilder
         AddPointLight(mirrorRoot, new Vector3(0, 1.85f, 0.9f), new Color(0.50f, 0.92f, 0.86f), 1.55f, 7.2f);
         MountPlaque(mirrorRoot, new Vector3(0, 2.88f, 0.16f), "照灵镜", 1.15f, 0.34f, font, tiltDeg: -10f);
 
-        // 4H. 3 位凡居居民
+        // =========================================================================
+        // 4I. EXPANDED ANCIENT MORTAL QUARTER — 东侧古坊商街 (打铁铺 · 回春药铺 · 望山酒肆 · 染布架)
+        // =========================================================================
+        var smithySite = MortalRules.Sites.First(s => s.Id == "smithy");
+        var smithyPos = new Vector3(smithySite.X, 0, smithySite.Z);
+        var smithyRoot = PlaceBlenderPropWithTitle(root, "smithy_forge", smithyPos, 0f, "打铁铺", new Vector3(0, 2.616f, 2.642f), -24f, 7.2f, font);
+        var forgeFireLight = new OmniLight3D
+        {
+            Position = new Vector3(-1.05f, 1.38f, 0.62f),
+            LightColor = new Color(1.0f, 0.56f, 0.22f),
+            LightEnergy = 1.95f,
+            OmniRange = 6.8f,
+        };
+        smithyRoot.AddChild(forgeFireLight);
+
+        var apothSite = MortalRules.Sites.First(s => s.Id == "apothecary");
+        var apothPos = new Vector3(apothSite.X, 0, apothSite.Z);
+        var apothRoot = PlaceBlenderPropWithTitle(root, "apothecary_shop", apothPos, 0f, "回春药铺", new Vector3(0, 2.696f, 2.662f), -24f, 7.4f, font);
+        AddPointLight(apothRoot, new Vector3(0, 2.15f, 2.25f), new Color(1.0f, 0.84f, 0.54f), 1.15f, 6.8f);
+
+        var tavernSite = MortalRules.Sites.First(s => s.Id == "tavern");
+        var tavernPos = new Vector3(tavernSite.X, 0, tavernSite.Z);
+        var tavernRoot = PlaceBlenderPropWithTitle(root, "ancient_tavern", tavernPos, 0f, "望山酒肆", new Vector3(0, 2.896f, 3.102f), -24f, 9.6f, font);
+        AddPointLight(tavernRoot, new Vector3(0, 2.2f, 2.95f), new Color(1.0f, 0.68f, 0.36f), 1.45f, 8.5f);
+        AddPointLight(tavernRoot, new Vector3(0, 5.1f, 2.25f), new Color(1.0f, 0.42f, 0.22f), 1.25f, 7.8f);
+
+        var swayingClothRacks = new List<Node3D>();
+        foreach (var (cx, cz, yaw) in new[] { (30.2f, 23.8f, 0.08f), (30.2f, 27.4f, -0.06f) })
+        {
+            var cr = PlaceBlenderAsset(root, "cloth_rack", new Vector3(cx, 0, cz), yaw, Vector3.One);
+            AddShadowDisc(cr, 3.6f, 0.34f);
+            swayingClothRacks.Add(cr);
+        }
+
+        // Ancient wooden grain handcarts parked along streets & courtyards
+        foreach (var (cx, cz, yaw) in new[] { (16.6f, 25.2f, 0.35f), (19.2f, 8.2f, -0.52f), (-27.2f, 26.8f, 1.15f) })
+        {
+            var cart = PlaceBlenderAsset(root, "wooden_cart", new Vector3(cx, 0, cz), yaw, Vector3.One);
+            AddShadowDisc(cart, 2.8f, 0.34f);
+        }
+
+        // =========================================================================
+        // 4J. 中路南延 · 辘轳古井 · 石磨晒谷场 · 村口凡居古坊牌坊
+        // =========================================================================
+        var wellSite = MortalRules.Sites.First(s => s.Id == "well");
+        var wellRoot = PlaceBlenderAsset(root, "village_well", new Vector3(wellSite.X, 0.034f, wellSite.Z), 0.22f, Vector3.One);
+        AddShadowDisc(wellRoot, 3.8f, 0.36f, yOffset: 0.008f);
+
+        var millSite = MortalRules.Sites.First(s => s.Id == "mill");
+        var millRoot = PlaceBlenderAsset(root, "stone_mill", new Vector3(millSite.X, 0.034f, millSite.Z), 0f, Vector3.One);
+        AddShadowDisc(millRoot, 6.2f, 0.28f, yOffset: 0.008f);
+
+        // Grand Three-Bay Ancient Paifang Archway straddling the South Entrance Road (X=0, Z=38.6)
+        var paifangRoot = PlaceBlenderPropWithTitle(root, "village_paifang", new Vector3(0, 0, 38.6f), 0f, "凡居古坊", new Vector3(0, 4.585f, 0.455f), -10f, 9.5f, font);
+        AddPointLight(paifangRoot, new Vector3(-3.26f, 2.85f, 0.35f), new Color(1.0f, 0.62f, 0.30f), 1.2f, 6.5f);
+        AddPointLight(paifangRoot, new Vector3(3.26f, 2.85f, 0.35f), new Color(1.0f, 0.62f, 0.30f), 1.2f, 6.5f);
+
+        // =========================================================================
+        // 4K. 西侧农桑扩建 · 溪畔旋转木水车 · 西畦梯田 · 观荷六角亭 · 白墙青瓦民居院落
+        // =========================================================================
+        var waterwheelRoot = PlaceBlenderAsset(root, "waterwheel_frame", new Vector3(-21.8f, 0, 4.25f), 0f, Vector3.One);
+        AddShadowDisc(waterwheelRoot, 4.2f, 0.36f);
+        var waterwheelRotor = new Node3D { Name = "WaterwheelRotor", Position = new Vector3(0, 1.68f, 0) };
+        waterwheelRoot.AddChild(waterwheelRotor);
+        var rotorMesh = InstantiateBlenderModel("waterwheel_wheel");
+        if (rotorMesh is not null) waterwheelRotor.AddChild(rotorMesh);
+
+        // Expanded terraced rice paddies & irrigation ditches west of South Rice Field
+        BuildTerracedWestPaddies(root, streamWaterMat);
+
+        // Hexagonal Lotus Viewing Pavilion on SW rim of Lotus Pond
+        var lotusPav = PlaceBlenderAsset(root, "lotus_pavilion", new Vector3(-11.8f, 0, 20.4f), -0.35f, Vector3.One);
+        AddShadowDisc(lotusPav, 4.6f, 0.38f);
+        AddPointLight(lotusPav, new Vector3(0, 2.25f, 0), new Color(1.0f, 0.80f, 0.46f), 1.05f, 6.2f);
+
+        // White-Plaster & Grey-Tile Courtyard Cottages (青瓦白墙民居院落)
+        foreach (var (hx, hz, hyaw) in new[] { (-24.2f, 23.2f, 0.16f), (-29.8f, 29.8f, 0.42f), (-20.8f, 33.0f, -0.14f) })
+        {
+            var house = PlaceBlenderAsset(root, "ancient_cottage", new Vector3(hx, 0, hz), hyaw, Vector3.One);
+            AddShadowDisc(house, 7.6f, 0.40f);
+            AddPointLight(house, new Vector3(0.92f, 2.15f, 2.0f), new Color(1.0f, 0.78f, 0.44f), 0.95f, 5.8f);
+        }
+        BuildWestCourtyardDetails(root);
+
+        // =========================================================================
+        // 4L. 西南乡土祭祀 · 土地祠（香烟袅袅）与 红绸祈愿古银杏树
+        // =========================================================================
+        var shrineSite = MortalRules.Sites.First(s => s.Id == "shrine");
+        var shrinePos = new Vector3(shrineSite.X, 0, shrineSite.Z);
+        var shrineRoot = PlaceBlenderAsset(root, "earth_shrine", shrinePos, 0.12f, Vector3.One);
+        AddShadowDisc(shrineRoot, 3.6f, 0.38f);
+        AddPointLight(shrineRoot, new Vector3(0, 1.15f, 0.65f), new Color(1.0f, 0.64f, 0.32f), 1.10f, 5.2f);
+        MountPlaque(shrineRoot, new Vector3(0, 1.70f, 0.90f), "土地祠", 0.95f, 0.30f, font, tiltDeg: -14f);
+        var shrineIncensePos = shrinePos + new Vector3(0.12f, 1.24f, 1.04f);
+        var incensePuffs = BuildIncenseSmokePuffs(root, shrineIncensePos);
+
+        var wishingTree = PlaceBlenderAsset(root, "wishing_tree", new Vector3(-8.0f, 0, 33.4f), 0.35f, Vector3.One * 1.08f);
+        AddShadowDisc(wishingTree, 5.6f, 0.44f);
+        AddPointLight(wishingTree, new Vector3(0, 2.8f, 0.8f), new Color(1.0f, 0.80f, 0.36f), 0.95f, 6.8f);
+
+        // 4H. 8 位古坊居民 (3 original + 5 new ancient townsfolk)
         foreach (var res in MortalRules.Residents)
             BuildSculptedResident(root, res, font);
 
-        // 5. Blender Sculpted Scholar Pines (迎客松 / 覆雪青松, instanced across valley)
+        // 5. Blender Sculpted Scholar Pines (迎客松 / 覆雪青松, framing north plaza & expanded south valley)
         (float x, float z, float s, bool snowy)[] pines =
         [
             (-18.5f, -13.5f, 1.15f, true), (-14.5f, -17.5f, 1.0f, true), (-8.5f, -18.5f, 1.25f, true),
             (8.5f, -18.5f, 1.2f, true), (15.5f, -14.5f, 1.1f, true), (19.0f, -10.5f, 1.0f, true),
             (-18.2f, -1.8f, 1.05f, true), (18.2f, -1.8f, 1.1f, true),
-            (-18.5f, 11.5f, 1.0f, false), (-16.5f, 19.2f, 1.05f, false), (18.5f, 11.2f, 1.0f, false),
-            (17.5f, 20.8f, 1.05f, false), (-12.5f, 22.8f, 0.95f, false), (5.5f, 23.0f, 0.92f, false),
+            (-26.5f, -6.5f, 1.20f, true), (26.5f, -6.5f, 1.20f, true),
+            // South & expanded ancient valley perimeter scholar pines
+            (-32.5f, 8.2f, 1.10f, false), (-33.2f, 18.5f, 1.15f, false), (-33.0f, 36.2f, 1.12f, false),
+            (-25.5f, 40.5f, 1.08f, false), (-14.5f, 41.2f, 1.05f, false), (-7.5f, 41.8f, 0.96f, false),
+            (8.0f, 41.8f, 1.02f, false), (16.2f, 40.8f, 1.08f, false), (26.5f, 39.8f, 1.15f, false),
+            (32.5f, 33.5f, 1.10f, false), (33.2f, 19.2f, 1.08f, false), (31.8f, 9.5f, 1.05f, false),
+            (14.2f, 34.5f, 0.94f, false), (-16.2f, 18.8f, 0.92f, false),
         ];
         for (int i = 0; i < pines.Length; i++)
         {
@@ -230,7 +363,7 @@ public static class WorldBuilder
 
         ScatterVillageNature(root, cliffRockMat);
 
-        // 6. Blender Paper Lantern Posts (凡居纸灯柱 + ground glow pool)
+        // 6. Blender Paper Lantern Posts (凡居纸灯柱 + ground glow pool across core & expanded streets)
         Vector3[] lanterns =
         [
             new(-2.85f, 0, 4.7f), new(2.85f, 0, 4.7f),
@@ -238,6 +371,12 @@ public static class WorldBuilder
             new(-5.4f, 0, 8.6f), new(5.4f, 0, 8.6f),
             new(-3.1f, 0, 16.4f), new(3.1f, 0, 16.4f),
             new(8.2f, 0, 18.8f),
+            // New lanterns along expanded ancient street, village square, west hamlet & paifang gate
+            new(-2.95f, 0, 24.4f), new(2.95f, 0, 24.4f),
+            new(-2.95f, 0, 32.2f), new(2.95f, 0, 32.2f),
+            new(-4.8f, 0, 40.4f), new(4.8f, 0, 40.4f),
+            new(15.2f, 0, 14.2f), new(15.2f, 0, 23.4f), new(15.2f, 0, 31.8f),
+            new(26.6f, 0, 25.2f), new(-14.2f, 0, 26.2f), new(-16.2f, 0, 34.8f),
         ];
         for (int i = 0; i < lanterns.Length; i++)
         {
@@ -247,7 +386,7 @@ public static class WorldBuilder
             AddPointLight(lRoot, new Vector3(-0.32f, 1.95f, 0), new Color(1.0f, 0.80f, 0.48f), 0.85f, 6.0f);
             lRoot.AddChild(new MeshInstance3D
             {
-                Position = new Vector3(-0.32f, 0.04f, 0),
+                Position = new Vector3(-0.32f, 0.048f, 0),
                 Mesh = new PlaneMesh { Size = new Vector2(3.8f, 3.8f) },
                 MaterialOverride = ArtKit.CreateLanternPoolMat(new Color(1.0f, 0.78f, 0.44f, 0.24f)),
             });
@@ -268,9 +407,14 @@ public static class WorldBuilder
             FishingRipple = fishingRipple,
             KoiFish = koiList,
             TeaSteamPuffs = teaSteam,
+            IncensePuffs = incensePuffs,
+            WaterwheelRotor = waterwheelRotor,
+            ForgeFireLight = forgeFireLight,
+            SwayingClothRacks = swayingClothRacks,
             TeleportRune = teleportRune,
             PondCenter = pondPos,
             TeaPotPos = teaPotPos,
+            ShrineIncensePos = shrineIncensePos,
             FloatRestPos = floatRest,
         };
     }
@@ -303,7 +447,7 @@ public static class WorldBuilder
         });
     }
 
-    private static void PlaceBlenderPropWithTitle(
+    private static Node3D PlaceBlenderPropWithTitle(
         Node3D parent,
         string stem,
         Vector3 pos,
@@ -327,6 +471,157 @@ public static class WorldBuilder
             Modulate = new Color(0.98f, 0.90f, 0.68f),
             PixelSize = 0.0085f,
         });
+        return g;
+    }
+
+    private static List<MeshInstance3D> BuildIncenseSmokePuffs(Node3D parent, Vector3 basePos)
+    {
+        var puffs = new List<MeshInstance3D>();
+        var smokeMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.92f, 0.90f, 0.86f, 0.28f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Roughness = 1f,
+        };
+        for (int i = 0; i < 5; i++)
+        {
+            var puff = new MeshInstance3D
+            {
+                Position = basePos + new Vector3(0, 0.14f + i * 0.26f, 0),
+                Mesh = new SphereMesh { Radius = 0.075f, Height = 0.15f, RadialSegments = 8, Rings = 4 },
+                MaterialOverride = smokeMat,
+            };
+            parent.AddChild(puff);
+            puffs.Add(puff);
+        }
+        return puffs;
+    }
+
+    private static void BuildTerracedWestPaddies(Node3D parent, ShaderMaterial waterMat)
+    {
+        var soil = ArtKit.CreateSoilFurrowMat(new Vector2(3.2f, 2.2f));
+        var ridgeMat = MakeMat(new Color(0.46f, 0.42f, 0.34f), 0.92f);
+        var bambooMat = MakeMat(new Color(0.62f, 0.56f, 0.36f), 0.84f);
+        var greenCrop = ArtKit.CreateFoliageMat(new Color(0.40f, 0.60f, 0.28f), new Color(0.62f, 0.78f, 0.36f), windStrength: 0.055f);
+        var goldCrop = ArtKit.CreateFoliageMat(new Color(0.84f, 0.66f, 0.24f), new Color(0.96f, 0.82f, 0.36f), windStrength: 0.075f);
+
+        // Two scenic stepped ancient terraced rice paddies fed by the wooden waterwheel
+        (Vector3 pos, Vector2 size, bool golden)[] paddies =
+        [
+            (new Vector3(-24.8f, 0, 10.2f), new Vector2(9.4f, 5.4f), true),
+            (new Vector3(-25.6f, 0, 16.4f), new Vector2(8.8f, 4.6f), false),
+        ];
+
+        foreach (var (pos, size, golden) in paddies)
+        {
+            var g = new Node3D { Position = pos };
+            parent.AddChild(g);
+            AddBox(g, new Vector3(0, 0.06f, 0), new Vector3(size.X + 0.5f, 0.14f, size.Y + 0.5f), ridgeMat);
+            AddBox(g, new Vector3(0, 0.10f, 0), new Vector3(size.X, 0.10f, size.Y), soil);
+            // Thin irrigating water sheen between ridges
+            AddWaterPlane(g, new Vector3(0, 0.162f, 0), new Vector2(size.X - 0.3f, size.Y - 0.3f), waterMat);
+
+            var cropMat = golden ? goldCrop : greenCrop;
+            var cols = (int)(size.X / 1.05f);
+            var rows = (int)(size.Y / 0.85f);
+            for (int c = 0; c < cols; c++)
+            {
+                for (int r = 0; r < rows; r++)
+                {
+                    var px = (c - (cols - 1) * 0.5f) * 1.02f + ((r % 2) * 0.14f);
+                    var pz = (r - (rows - 1) * 0.5f) * 0.82f;
+                    AddCone(g, new Vector3(px, golden ? 0.52f : 0.38f, pz), golden ? 0.21f : 0.17f, golden ? 0.82f : 0.52f, cropMat);
+                }
+            }
+        }
+
+        // Shallow stone-lined irrigation ditch from waterwheel south to paddies
+        AddBox(parent, new Vector3(-21.05f, 0.04f, 7.2f), new Vector3(0.68f, 0.10f, 3.2f), ridgeMat);
+        AddWaterPlane(parent, new Vector3(-21.05f, 0.10f, 7.2f), new Vector2(0.42f, 3.0f), waterMat);
+
+        // Rustic bamboo fence along west meadow edge & traditional straw scarecrow (稻草人)
+        for (int i = 0; i < 12; i++)
+        {
+            var fz = 7.4f + i * 1.08f;
+            AddCylinder(parent, new Vector3(-30.5f, 0.42f, fz), 0.05f, 0.84f, bambooMat, segments: 6);
+        }
+        AddBox(parent, new Vector3(-30.5f, 0.58f, 13.4f), new Vector3(0.08f, 0.08f, 12.6f), bambooMat);
+        AddBox(parent, new Vector3(-30.5f, 0.30f, 13.4f), new Vector3(0.08f, 0.08f, 12.6f), bambooMat);
+
+        // Scarecrow overlooking the golden terraced paddy
+        var sc = new Node3D { Position = new Vector3(-19.8f, 0, 12.9f), Rotation = new Vector3(0, 0.4f, 0) };
+        parent.AddChild(sc);
+        var woodMat = MakeMat(new Color(0.42f, 0.29f, 0.19f), 0.88f);
+        var strawMat = MakeMat(new Color(0.86f, 0.72f, 0.38f), 0.90f);
+        var coatMat = MakeMat(new Color(0.32f, 0.44f, 0.54f), 0.86f);
+        AddCylinder(sc, new Vector3(0, 0.92f, 0), 0.055f, 1.84f, woodMat, segments: 6);
+        AddBox(sc, new Vector3(0, 1.38f, 0), new Vector3(1.22f, 0.08f, 0.08f), woodMat);
+        AddBox(sc, new Vector3(0, 1.18f, 0), new Vector3(0.46f, 0.62f, 0.26f), coatMat);
+        AddCylinder(sc, new Vector3(0, 1.66f, 0), 0.16f, 0.26f, strawMat, segments: 8);
+        AddCone(sc, new Vector3(0, 1.92f, 0), 0.44f, 0.28f, strawMat);
+    }
+
+    private static void BuildWestCourtyardDetails(Node3D parent)
+    {
+        var bambooMat = MakeMat(new Color(0.64f, 0.56f, 0.36f), 0.86f);
+        var soil = ArtKit.CreateSoilFurrowMat(new Vector2(2.0f, 1.4f));
+        var cabbageMat = MakeMat(new Color(0.44f, 0.68f, 0.36f), 0.80f);
+        var radishMat = MakeMat(new Color(0.86f, 0.42f, 0.32f), 0.78f);
+        var hayMat = MakeMat(new Color(0.84f, 0.70f, 0.36f), 0.92f);
+        var woodMat = MakeMat(new Color(0.40f, 0.27f, 0.18f), 0.90f);
+
+        // Bamboo courtyard fences framing the residential cottages
+        void BuildBambooFence(Vector3 center, float len, float yaw)
+        {
+            var g = new Node3D { Position = center, Rotation = new Vector3(0, yaw, 0) };
+            parent.AddChild(g);
+            int posts = Math.Max(3, (int)(len / 0.42f));
+            for (int i = 0; i <= posts; i++)
+            {
+                var px = -len * 0.5f + len * (i / (float)posts);
+                AddCylinder(g, new Vector3(px, 0.48f, 0), 0.042f, 0.96f, bambooMat, segments: 6);
+            }
+            AddBox(g, new Vector3(0, 0.72f, 0), new Vector3(len, 0.07f, 0.08f), bambooMat);
+            AddBox(g, new Vector3(0, 0.34f, 0), new Vector3(len, 0.07f, 0.08f), bambooMat);
+        }
+
+        BuildBambooFence(new Vector3(-28.4f, 0, 23.6f), 3.6f, 0.22f);
+        BuildBambooFence(new Vector3(-25.8f, 0, 34.4f), 4.2f, -0.15f);
+        BuildBambooFence(new Vector3(-17.8f, 0, 29.8f), 3.4f, MathF.PI * 0.5f);
+
+        // Raised home vegetable garden bed (农家菜畦) outside west cottages
+        var veg = new Node3D { Position = new Vector3(-26.2f, 0, 31.8f), Rotation = new Vector3(0, -0.10f, 0) };
+        parent.AddChild(veg);
+        AddBox(veg, new Vector3(0, 0.08f, 0), new Vector3(3.8f, 0.16f, 2.5f), soil);
+        for (int r = -1; r <= 1; r++)
+        {
+            for (int c = -2; c <= 2; c++)
+            {
+                var cx = c * 0.68f;
+                var cz = r * 0.72f;
+                AddCylinder(veg, new Vector3(cx, 0.22f, cz), 0.18f, 0.16f, (r + c) % 3 == 0 ? radishMat : cabbageMat, segments: 8);
+            }
+        }
+
+        // Traditional conical golden haystacks (稻草垛) & stacked firewood bundles (柴火垛)
+        foreach (var (hx, hz, hs) in new[] { (-31.6f, 24.5f, 1.05f), (-32.4f, 26.8f, 0.90f), (-24.6f, 36.2f, 1.0f), (12.8f, 28.4f, 0.92f) })
+        {
+            AddCylinder(parent, new Vector3(hx, 0.42f * hs, hz), 0.72f * hs, 0.84f * hs, hayMat, segments: 12);
+            AddCone(parent, new Vector3(hx, 1.24f * hs, hz), 0.80f * hs, 0.92f * hs, hayMat);
+        }
+
+        foreach (var (fx, fz, yaw) in new[] { (-28.6f, 32.8f, 0.3f), (-18.2f, 24.4f, -0.4f) })
+        {
+            var fg = new Node3D { Position = new Vector3(fx, 0, fz), Rotation = new Vector3(0, yaw, 0) };
+            parent.AddChild(fg);
+            for (int row = 0; row < 3; row++)
+            {
+                for (int c = 0; c < 4 - row; c++)
+                {
+                    AddBox(fg, new Vector3(-0.36f + c * 0.24f + row * 0.12f, 0.12f + row * 0.18f, 0), new Vector3(0.20f, 0.18f, 0.92f), woodMat);
+                }
+            }
+        }
     }
 
     private static (List<MeshInstance3D> Steam, Vector3 PotPos) BuildTeaSteamPuffs(Node3D parent, Vector3 potPos)
@@ -562,9 +857,9 @@ public static class WorldBuilder
     private static void BuildCliffBorder(Node3D parent, StandardMaterial3D rockMat, StandardMaterial3D snowMat)
     {
         var rockMesh = MeshKit.CreateFacetedRockMesh(17);
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 24; i++)
         {
-            var x = -22f + i * 2.6f;
+            var x = -30f + i * 2.6f;
             var sz = 1.6f + (i % 3) * 0.45f;
             parent.AddChild(new MeshInstance3D
             {
@@ -574,6 +869,23 @@ public static class WorldBuilder
                 Mesh = rockMesh,
                 MaterialOverride = rockMat,
             });
+        }
+        // Flanking rocky ridges framing the northern cultivator plaza on X = ±25.5
+        for (int i = 0; i < 8; i++)
+        {
+            var z = -19.5f + i * 2.6f;
+            var sz = 2.0f + (i % 3) * 0.5f;
+            foreach (var sx in new[] { -25.8f, 25.8f })
+            {
+                parent.AddChild(new MeshInstance3D
+                {
+                    Position = new Vector3(sx, 0.35f, z),
+                    Scale = new Vector3(sz * 1.1f, sz * 1.35f, sz),
+                    Rotation = new Vector3(0.15f * i, 0.9f * i, 0),
+                    Mesh = rockMesh,
+                    MaterialOverride = rockMat,
+                });
+            }
         }
         foreach (var (sx, sz, sw, sd, seed) in new[]
         {
@@ -634,6 +946,10 @@ public static class WorldBuilder
         [
             (-4.6f, 13.8f), (-14.5f, 15.2f), (4.8f, 11.8f), (4.6f, 17.6f),
             (6.6f, 21.5f), (-2.0f, 20.6f), (3.4f, 21.0f), (-15.5f, 9.8f), (15.5f, 11.2f),
+            // Expanded ancient valley mossy boulders & wildflower patches
+            (-6.5f, 30.8f), (-14.5f, 38.6f), (6.5f, 36.2f), (11.5f, 38.8f),
+            (28.5f, 16.5f), (29.2f, 34.5f), (-28.8f, 20.2f), (-31.5f, 34.2f),
+            (27.8f, 9.2f), (-19.2f, 38.2f), (21.5f, 38.2f),
         ];
         for (int i = 0; i < clusters.Length; i++)
         {
@@ -666,7 +982,7 @@ public static class WorldBuilder
         var snowProc = new ParticleProcessMaterial
         {
             EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-            EmissionBoxExtents = new Vector3(24f, 1f, 24f),
+            EmissionBoxExtents = new Vector3(36f, 1f, 34f),
             Direction = new Vector3(-0.16f, -1f, 0.10f),
             Spread = 12f,
             InitialVelocityMin = 1.2f,
@@ -711,11 +1027,11 @@ public static class WorldBuilder
         return mat;
     }
 
-    public static void AddShadowDisc(Node3D parent, float diameter, float opacity = 0.46f)
+    public static void AddShadowDisc(Node3D parent, float diameter, float opacity = 0.46f, float yOffset = 0.040f)
     {
         parent.AddChild(new MeshInstance3D
         {
-            Position = new Vector3(0, 0.025f, 0),
+            Position = new Vector3(0, yOffset, 0),
             Mesh = new PlaneMesh { Size = new Vector2(diameter, diameter) },
             MaterialOverride = ArtKit.CreateSoftShadowMat(opacity),
         });
