@@ -50,18 +50,42 @@ public static class WorldCollisions
         new(17.5f, 20.8f, 0.55f), new(-12.5f, 22.8f, 0.55f), new(5.5f, 23.0f, 0.55f),
     ];
 
-    /// <summary>
-    /// Resolves sliding 2D circle-vs-AABB and circle-vs-circle collisions so actors glide smoothly along walls and never clip into water or buildings.
-    /// </summary>
-    public static (float X, float Z) ResolvePosition(float x, float z, float radius = PlayerRadius)
-    {
-        x = Math.Clamp(x, -CombatRules.WorldHalfExtentX + radius, CombatRules.WorldHalfExtentX - radius);
-        z = Math.Clamp(z, CombatRules.WorldMinZ + radius, CombatRules.WorldMaxZ - radius);
+    // 幽翠灵林 obstacles matching xuejin-wendao/src/regions/wilds-world.js
+    public static readonly IReadOnlyList<CircleCollider2D> WildsCircles =
+    [
+        // Emerald spirit pine trunks
+        new(-14.0f, 9.0f, 0.92f), new(14.0f, 9.0f, 0.90f),
+        new(-14.5f, -1.0f, 0.96f), new(14.8f, -1.5f, 0.88f),
+        new(-13.5f, -13.0f, 1.00f), new(14.2f, -16.0f, 0.92f),
+        new(-6.2f, 6.2f, 0.72f), new(6.5f, 6.4f, 0.76f),
+        new(-5.8f, -4.5f, 0.68f), new(5.8f, -5.2f, 0.72f),
 
-        // Two passes ensure clean corner sliding
+        // Lantern stands
+        new(-3.5f, 8.2f, 0.30f), new(3.5f, 8.2f, 0.30f),
+        new(-4.5f, -13.5f, 0.30f), new(4.5f, -13.5f, 0.30f),
+    ];
+
+    public static (float X, float Z) ResolvePosition(float x, float z, float radius = PlayerRadius)
+        => ResolvePosition(x, z, ZoneId.Sanctuary, radius);
+
+    /// <summary>
+    /// Resolves sliding 2D circle-vs-AABB and circle-vs-circle collisions for the active zone.
+    /// </summary>
+    public static (float X, float Z) ResolvePosition(float x, float z, ZoneId zone, float radius = PlayerRadius)
+    {
+        var halfX = zone == ZoneId.Wilds ? CombatRules.WildsHalfExtentX : CombatRules.WorldHalfExtentX;
+        var minZ = zone == ZoneId.Wilds ? CombatRules.WildsMinZ : CombatRules.WorldMinZ;
+        var maxZ = zone == ZoneId.Wilds ? CombatRules.WildsMaxZ : CombatRules.WorldMaxZ;
+
+        x = Math.Clamp(x, -halfX + radius, halfX - radius);
+        z = Math.Clamp(z, minZ + radius, maxZ - radius);
+
+        var boxes = zone == ZoneId.Wilds ? Array.Empty<BoxCollider2D>() : (IReadOnlyList<BoxCollider2D>)Boxes;
+        var circles = zone == ZoneId.Wilds ? WildsCircles : Circles;
+
         for (int iter = 0; iter < 2; iter++)
         {
-            foreach (var b in Boxes)
+            foreach (var b in boxes)
             {
                 var closestX = Math.Clamp(x, b.CenterX - b.HalfX, b.CenterX + b.HalfX);
                 var closestZ = Math.Clamp(z, b.CenterZ - b.HalfZ, b.CenterZ + b.HalfZ);
@@ -80,7 +104,6 @@ public static class WorldCollisions
                     }
                     else
                     {
-                        // Center is inside box: push out along shallowest axis
                         var penX = b.HalfX + radius - MathF.Abs(x - b.CenterX);
                         var penZ = b.HalfZ + radius - MathF.Abs(z - b.CenterZ);
                         if (penX < penZ)
@@ -91,7 +114,7 @@ public static class WorldCollisions
                 }
             }
 
-            foreach (var c in Circles)
+            foreach (var c in circles)
             {
                 var dx = x - c.X;
                 var dz = z - c.Z;
@@ -114,8 +137,8 @@ public static class WorldCollisions
             }
         }
 
-        x = Math.Clamp(x, -CombatRules.WorldHalfExtentX + radius, CombatRules.WorldHalfExtentX - radius);
-        z = Math.Clamp(z, CombatRules.WorldMinZ + radius, CombatRules.WorldMaxZ - radius);
+        x = Math.Clamp(x, -halfX + radius, halfX - radius);
+        z = Math.Clamp(z, minZ + radius, maxZ - radius);
         return (x, z);
     }
 }
