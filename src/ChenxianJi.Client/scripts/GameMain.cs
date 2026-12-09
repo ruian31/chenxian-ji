@@ -11,12 +11,14 @@ public sealed partial class GameMain : Node3D
     private readonly SystemFont _font = WorldBuilder.CreateCjkFont();
 
     private SanctuaryVisualRefs _sanctuary = null!;
+    private WildsVisualRefs _wilds = null!;
     private Camera3D _camera = null!;
     private Node3D _actorsRoot = null!;
     private MeshInstance3D _aimReticle = null!;
     private MortalPanel _mortalPanel = null!;
+    private BeastCodexPanel _codexPanel = null!;
 
-    // Minimal, uncluttered Xianxia HUD modeled on xuejin-wendao
+    // Minimal, refined Xianxia HUD
     private PanelContainer _loginPanel = null!;
     private LineEdit _hostEdit = null!;
     private LineEdit _nameEdit = null!;
@@ -31,10 +33,21 @@ public sealed partial class GameMain : Node3D
     private Label _spiritText = null!;
     private ProgressBar _hpBar = null!;
     private ProgressBar _spiritBar = null!;
+    private Button _zoneToggleBtn = null!;
+    private Button _codexBtn = null!;
+
+    // Skill bar slot labels
+    private Label _slotSlashLbl = null!;
+    private Label _slotSpellLbl = null!;
+    private Label _slotBellLbl = null!;
+    private Label _slotDodgeLbl = null!;
+    private Label _slotUltLbl = null!;
+    private Label _slotFlyLbl = null!;
 
     // Exact orthographic isometric offset from xuejin-wendao/src/app/scene-host.js
     private static readonly Vector3 CameraOffset = new(8f, 17f, 21f);
 
+    private ZoneId _activeZone = ZoneId.Sanctuary;
     private ElementType _selectedElement = ElementType.Frost;
     private ActionKind _queuedAction = ActionKind.None;
     private float _inputSendAccum;
@@ -44,14 +57,26 @@ public sealed partial class GameMain : Node3D
     private Vector2 _lastAim = new(0f, 1f);
     private string _nearbySiteId = "";
     private bool _nearbyIsNorthAltar;
+    private bool _nearbyIsZonePortal;
+
+    // CLI automation flags for isolated verification & screenshots
     private string? _screenshotPath;
     private int _screenshotDelayFrames;
     private Vector3? _camOverride;
+    private bool _autoSwitchWilds;
+    private bool _autoOpenCodex;
+    private bool _autoDemoSkill;
+    private bool _didAutoSwitch;
+    private bool _didDemoSkill;
 
     public override void _Ready()
     {
         _sanctuary = WorldBuilder.BuildSanctuary(_font);
+        AddChild(_sanctuary.LightingRoot);
         AddChild(_sanctuary.Root);
+
+        _wilds = WildsBuilder.BuildWilds(_font);
+        AddChild(_wilds.Root);
 
         _actorsRoot = new Node3D { Name = "Actors" };
         AddChild(_actorsRoot);
@@ -87,14 +112,35 @@ public sealed partial class GameMain : Node3D
             _mortalPanel.Refresh(state);
             UpdateMortalWorldVisuals(state);
         };
+        _net.CombatStateUpdated += state =>
+        {
+            if (_codexPanel.Visible) _codexPanel.Refresh(state);
+            RefreshSkillBar(state);
+        };
 
         var cmdArgs = OS.GetCmdlineUserArgs();
         for (int i = 0; i < cmdArgs.Length; i++)
         {
-            if (cmdArgs[i] == "--screenshot" && i + 1 < cmdArgs.Length)
+            if (cmdArgs[i] == "--host" && i + 1 < cmdArgs.Length)
+            {
+                _hostEdit.Text = cmdArgs[i + 1];
+            }
+            else if (cmdArgs[i] == "--screenshot" && i + 1 < cmdArgs.Length)
             {
                 _screenshotPath = cmdArgs[i + 1];
-                _screenshotDelayFrames = 45;
+                _screenshotDelayFrames = 55;
+            }
+            else if (cmdArgs[i] == "--zone" && i + 1 < cmdArgs.Length && cmdArgs[i + 1] == "wilds")
+            {
+                _autoSwitchWilds = true;
+            }
+            else if (cmdArgs[i] == "--open-codex")
+            {
+                _autoOpenCodex = true;
+            }
+            else if (cmdArgs[i] == "--demo-skill")
+            {
+                _autoDemoSkill = true;
             }
             else if (cmdArgs[i] == "--cam" && i + 1 < cmdArgs.Length)
             {
@@ -119,15 +165,30 @@ public sealed partial class GameMain : Node3D
 
     public override void _ExitTree() => _net.Dispose();
 
+    private bool IsAnyModalOpen() => _mortalPanel.Visible || _codexPanel.Visible;
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!_net.IsConnected || _loginPanel.Visible) return;
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
-            if (key.Keycode == Key.Escape && _mortalPanel.Visible)
+            if (key.Keycode == Key.Escape)
+            {
+                if (_codexPanel.Visible) { _codexPanel.Close(); return; }
+                if (_mortalPanel.Visible) { _mortalPanel.Close(); return; }
+            }
+
+            if (key.Keycode == Key.B)
             {
                 _mortalPanel.Close();
+                _codexPanel.Toggle(_net.LatestCombat);
+                return;
+            }
+
+            if (key.Keycode == Key.M && !IsAnyModalOpen())
+            {
+                _queuedAction = ActionKind.SwitchZone;
                 return;
             }
 
@@ -136,26 +197,29 @@ public sealed partial class GameMain : Node3D
                 case Key.Key1: _selectedElement = ElementType.Frost; break;
                 case Key.Key2: _selectedElement = ElementType.Fire; break;
                 case Key.Key3: _selectedElement = ElementType.Thunder; break;
-                case Key.J when !_mortalPanel.Visible: _queuedAction = ActionKind.SwordSlash; break;
-                case Key.E when !_mortalPanel.Visible: _queuedAction = ActionKind.CastSpell; break;
-                case Key.Space when !_mortalPanel.Visible: _queuedAction = ActionKind.Dodge; break;
+                case Key.J when !IsAnyModalOpen(): _queuedAction = ActionKind.SwordSlash; break;
+                case Key.E when !IsAnyModalOpen(): _queuedAction = ActionKind.CastSpell; break;
+                case Key.Q when !IsAnyModalOpen(): _queuedAction = ActionKind.RingBell; break;
+                case Key.R when !IsAnyModalOpen(): _queuedAction = ActionKind.MyriadSwords; break;
+                case Key.Shift when !IsAnyModalOpen(): _queuedAction = ActionKind.ToggleFlight; break;
+                case Key.Space when !IsAnyModalOpen(): _queuedAction = ActionKind.Dodge; break;
                 case Key.F: HandleInteractKey(); break;
             }
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
         {
             if (mb.ButtonIndex == MouseButton.WheelUp)
-                _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 24.5f);
+                _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 26.0f);
             else if (mb.ButtonIndex == MouseButton.WheelDown)
-                _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 24.5f);
-            else if (mb.ButtonIndex == MouseButton.Left && !_mortalPanel.Visible)
+                _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 26.0f);
+            else if (mb.ButtonIndex == MouseButton.Left && !IsAnyModalOpen())
                 _queuedAction = ActionKind.SwordSlash;
         }
     }
 
     private void HandleInteractKey()
     {
-        if (!string.IsNullOrEmpty(_nearbySiteId))
+        if (_activeZone == ZoneId.Sanctuary && !string.IsNullOrEmpty(_nearbySiteId))
         {
             if (_mortalPanel.Visible && _mortalPanel.ActiveSiteId == _nearbySiteId)
             {
@@ -163,6 +227,7 @@ public sealed partial class GameMain : Node3D
             }
             else
             {
+                _codexPanel.Close();
                 _mortalPanel.Open(_nearbySiteId, _net.LatestMortal);
                 if (_nearbySiteId.StartsWith("resident_"))
                 {
@@ -172,7 +237,7 @@ public sealed partial class GameMain : Node3D
             return;
         }
 
-        if (_nearbyIsNorthAltar)
+        if (_nearbyIsNorthAltar || _nearbyIsZonePortal)
         {
             _queuedAction = ActionKind.Interact;
         }
@@ -199,7 +264,14 @@ public sealed partial class GameMain : Node3D
             _loginPanel.Visible = true;
             _aimReticle.Visible = false;
             _mortalPanel.Close();
+            _codexPanel.Close();
             _loginStatus.Text = _net.StatusText;
+        }
+
+        if (_autoSwitchWilds && !_didAutoSwitch && _net.IsConnected && _net.LocalPlayerId > 0)
+        {
+            _didAutoSwitch = true;
+            _queuedAction = ActionKind.SwitchZone;
         }
 
         SyncWorldFromSnapshot(dt);
@@ -217,17 +289,56 @@ public sealed partial class GameMain : Node3D
         _camera.Position = _camera.Position.Lerp(desiredCamPos, MathF.Min(1f, dt * 6f));
         _camera.LookAt(_camFocus + new Vector3(0f, 0.5f, 0f), Vector3.Up);
 
-        if (_screenshotPath is not null && !_loginPanel.Visible && --_screenshotDelayFrames <= 0)
+        if (_screenshotPath is not null && !_loginPanel.Visible && (!_autoSwitchWilds || _activeZone == ZoneId.Wilds))
         {
-            var img = GetViewport().GetTexture().GetImage();
-            img.SavePng(_screenshotPath);
-            _screenshotPath = null;
-            GetTree().Quit();
+            if (_autoDemoSkill && !_didDemoSkill && _screenshotDelayFrames == 24)
+            {
+                _didDemoSkill = true;
+                _selectedElement = ElementType.Fire;
+                _queuedAction = ActionKind.MyriadSwords;
+            }
+            if (_autoOpenCodex && !_codexPanel.Visible && _screenshotDelayFrames == 18)
+            {
+                _codexPanel.Toggle(_net.LatestCombat);
+            }
+            if (--_screenshotDelayFrames <= 0)
+            {
+                var img = GetViewport().GetTexture().GetImage();
+                img.SavePng(_screenshotPath);
+                _screenshotPath = null;
+                GetTree().Quit();
+            }
         }
+    }
+
+    private void ApplyActiveZoneVisuals(ZoneId zone)
+    {
+        if (_activeZone == zone) return;
+        _activeZone = zone;
+        var inWilds = zone == ZoneId.Wilds;
+        _sanctuary.Root.Visible = !inWilds;
+        _wilds.Root.Visible = inWilds;
+        _sanctuary.WorldEnv.Environment = inWilds ? _wilds.WildsEnv : _sanctuary.SanctuaryEnv;
+        _sanctuary.SunLight.LightColor = inWilds ? new Color(0.84f, 0.96f, 0.90f) : new Color(1.0f, 0.94f, 0.84f);
+        _sanctuary.SunLight.LightEnergy = inWilds ? 1.05f : 0.98f;
+        _zoneToggleBtn.Text = inWilds ? "返回尘仙山门 [M]" : "前往幽翠灵林 · 17妖兽 [M]";
+        if (inWilds) _mortalPanel.Close();
     }
 
     private void AnimateWorld(float dt)
     {
+        if (_activeZone == ZoneId.Wilds)
+        {
+            _wilds.ReturnPortalRune.RotateY(dt * 0.40f);
+            _wilds.AltarSealRune.RotateY(-dt * 0.25f);
+            for (int i = 0; i < _wilds.FloatingCrystals.Count; i++)
+            {
+                var c = _wilds.FloatingCrystals[i];
+                c.Position = new Vector3(c.Position.X, 0.56f + MathF.Sin(_animTime * 2.4f + i) * 0.07f, c.Position.Z);
+            }
+            return;
+        }
+
         _sanctuary.TeleportRune.RotateY(dt * 0.30f);
 
         for (int i = 0; i < _sanctuary.KoiFish.Count; i++)
@@ -291,7 +402,7 @@ public sealed partial class GameMain : Node3D
     {
         var rawX = 0f;
         var rawY = 0f;
-        if (!_mortalPanel.Visible)
+        if (!IsAnyModalOpen())
         {
             if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) rawX -= 1f;
             if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) rawX += 1f;
@@ -325,6 +436,8 @@ public sealed partial class GameMain : Node3D
     {
         var snap = _net.LatestSnapshot;
         if (snap is null) return;
+
+        ApplyActiveZoneVisuals(snap.Zone);
 
         var seenIds = new HashSet<int>();
         ActorSnapshot? localActor = null;
@@ -364,17 +477,30 @@ public sealed partial class GameMain : Node3D
                 _camFocus = _camFocus.Lerp(new Vector3(localActor.X, 0f, localActor.Z - 1.2f), MathF.Min(1f, dt * 6f));
             var realmName = Realms.Get(localActor.RealmRank).Name;
             var mortal = _net.LatestMortal;
+            var combat = _net.LatestCombat;
             var rootTag = mortal.HasInsight ? $" · {mortal.SpiritRoot}" : "";
-            _realmLabel.Text = $"{localActor.Name} · {realmName}{rootTag}";
+            var debuffTag = string.IsNullOrEmpty(combat.ActiveDebuff) ? "" : $" · ⚠{combat.ActiveDebuff}";
+            _realmLabel.Text = $"{localActor.Name} · {realmName}{rootTag}{debuffTag}";
             _hpBar.MaxValue = Math.Max(1, localActor.MaxHp);
             _hpBar.Value = localActor.Hp;
             _hpText.Text = $"{localActor.Hp}/{localActor.MaxHp}";
             _spiritBar.MaxValue = Math.Max(1, localActor.MaxSpirit);
             _spiritBar.Value = localActor.Spirit;
             _spiritText.Text = localActor.MaxSpirit > 0 ? $"{localActor.Spirit}/{localActor.MaxSpirit}" : "未引气";
-            _coinsLabel.Text = $"铜钱 {mortal.Coins}   稻谷 {mortal.Rice}   鲜鱼 {mortal.Fish}   生计 {mortal.CompletedTasks.Count}/5";
+
+            if (_activeZone == ZoneId.Wilds)
+            {
+                var slainTypes = combat.SlainBeasts.Count(kv => kv.Value > 0);
+                var dropTotal = combat.BeastDrops.Values.Sum();
+                _coinsLabel.Text = $"幽翠灵林妖兽 17 种  ·  已斩 {slainTypes}/17  ·  妖兽材料 {dropTotal} 件";
+            }
+            else
+            {
+                _coinsLabel.Text = $"铜钱 {mortal.Coins}   稻谷 {mortal.Rice}   鲜鱼 {mortal.Fish}   生计 {mortal.CompletedTasks.Count}/5";
+            }
 
             UpdateNearbyPrompt(localActor.X, localActor.Z);
+            RefreshSkillBar(combat);
         }
 
         _subtitleLabel.Text = $"{_net.ZoneName}  ·  在线 {snap.OnlinePlayers} 人";
@@ -382,13 +508,58 @@ public sealed partial class GameMain : Node3D
         _elementLabel.Text = $"[{(_selectedElement == ElementType.Frost ? "●" : " ")}1 寒霜] [{(_selectedElement == ElementType.Fire ? "●" : " ")}2 玄火] [{(_selectedElement == ElementType.Thunder ? "●" : " ")}3 惊雷]";
     }
 
+    private void RefreshSkillBar(PlayerCombatStateMessage combat)
+    {
+        static string CdText(float cd, string readyText) => cd > 0.05f ? $"{cd:F1}s" : readyText;
+
+        var counterTag = combat.CounterReadyTimer > 0f ? "★反击就绪" : $"连招{combat.ComboStep}/3";
+        _slotSlashLbl.Text = $"[左/J] 剑击\n{counterTag} · 意{combat.SwordIntent}/6";
+        _slotSpellLbl.Text = $"[E] {CombatRules.SpellName(_selectedElement)}\n{CdText(combat.SpellCooldown, "就绪 (22灵)")}";
+        _slotBellLbl.Text = $"[Q] 镇魂铃\n{CdText(combat.BellCooldown, "打断/弹反/处决")}";
+        _slotDodgeLbl.Text = $"[Space] 身法\n{CdText(combat.DodgeCooldown, "完美闪避·雷影")}";
+        _slotUltLbl.Text = $"[R] 万剑归宗\n{CdText(combat.UltimateCooldown, "就绪 (26灵)")}";
+        _slotFlyLbl.Text = $"[Shift] 御剑\n{(combat.IsFlying ? "★疾行中" : "御剑疾行")}";
+    }
+
     private void UpdateNearbyPrompt(float x, float z)
     {
+        if (_activeZone == ZoneId.Wilds)
+        {
+            var portal = CombatRules.WildsPortalZone;
+            if (CombatRules.IsNear(x, z, portal.X, portal.Z, portal.Radius))
+            {
+                _nearbySiteId = "";
+                _nearbyIsNorthAltar = false;
+                _nearbyIsZonePortal = true;
+                _promptLabel.Text = "[ 按 F ]  归宗传送阵 · 返回尘仙山门";
+                _promptLabel.Visible = true;
+                return;
+            }
+            _nearbySiteId = "";
+            _nearbyIsNorthAltar = false;
+            _nearbyIsZonePortal = false;
+            _promptLabel.Visible = false;
+            return;
+        }
+
+        var northPortal = CombatRules.SanctuaryPortalZone;
+        if (CombatRules.IsNear(x, z, northPortal.X, northPortal.Z, northPortal.Radius))
+        {
+            _nearbySiteId = "";
+            _nearbyIsNorthAltar = false;
+            _nearbyIsZonePortal = true;
+            _promptLabel.Text = "[ 按 F ]  六芒传送阵 · 前往幽翠灵林（17 种妖兽栖息地）";
+            _promptLabel.Visible = true;
+            if (_mortalPanel.Visible) _mortalPanel.Close();
+            return;
+        }
+
         var site = MortalRules.FindNearestSite(x, z);
         if (site is not null)
         {
             _nearbySiteId = site.Value.Id;
             _nearbyIsNorthAltar = false;
+            _nearbyIsZonePortal = false;
             _promptLabel.Text = $"[ 按 F ]  {site.Value.Name} · {site.Value.Subtitle}";
             _promptLabel.Visible = true;
             return;
@@ -399,6 +570,7 @@ public sealed partial class GameMain : Node3D
         {
             _nearbySiteId = resident.Value.Id;
             _nearbyIsNorthAltar = false;
+            _nearbyIsZonePortal = false;
             _promptLabel.Text = $"[ 按 F ]  和 {resident.Value.Name}（{resident.Value.Role}）闲聊";
             _promptLabel.Visible = true;
             return;
@@ -409,6 +581,7 @@ public sealed partial class GameMain : Node3D
         {
             _nearbySiteId = "";
             _nearbyIsNorthAltar = true;
+            _nearbyIsZonePortal = false;
             _promptLabel.Text = "[ 按 F ]  问心石碑 · 引气入体 / 破境";
             _promptLabel.Visible = true;
             if (_mortalPanel.Visible) _mortalPanel.Close();
@@ -417,6 +590,7 @@ public sealed partial class GameMain : Node3D
 
         _nearbySiteId = "";
         _nearbyIsNorthAltar = false;
+        _nearbyIsZonePortal = false;
         _promptLabel.Visible = false;
         if (_mortalPanel.Visible) _mortalPanel.Close();
     }
@@ -440,12 +614,12 @@ public sealed partial class GameMain : Node3D
         var layer = new CanvasLayer();
         AddChild(layer);
 
-        // Top-left: Unboxed refined Xianxia title + compact status card (matches sect-lobby-production.png!)
-        var headerBox = new VBoxContainer { Position = new Vector2(28, 22) };
+        // Top-left: Title + status card
+        var headerBox = new VBoxContainer { Position = new Vector2(28, 20) };
         headerBox.AddThemeConstantOverride("separation", 3);
         layer.AddChild(headerBox);
 
-        var title = CreateLabel("尘仙纪", 32, new Color(0.98f, 0.92f, 0.74f));
+        var title = CreateLabel("尘仙纪", 30, new Color(0.98f, 0.92f, 0.74f));
         title.AddThemeConstantOverride("outline_size", 5);
         title.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.11f, 0.16f, 0.85f));
         headerBox.AddChild(title);
@@ -456,8 +630,8 @@ public sealed partial class GameMain : Node3D
         headerBox.AddChild(_subtitleLabel);
 
         var goalCard = CreateSubtleCard();
-        goalCard.Position = new Vector2(28, 86);
-        goalCard.CustomMinimumSize = new Vector2(310, 0);
+        goalCard.Position = new Vector2(28, 82);
+        goalCard.CustomMinimumSize = new Vector2(335, 0);
         layer.AddChild(goalCard);
 
         var goalBox = new VBoxContainer();
@@ -470,37 +644,80 @@ public sealed partial class GameMain : Node3D
         _coinsLabel = CreateLabel("铜钱 12   稻谷 0   鲜鱼 0   生计 0/5", 13, new Color(0.88f, 0.91f, 0.94f));
         goalBox.AddChild(_coinsLabel);
 
-        // Subtle floating top-center toast
+        // Top-right quick buttons (Zone Switch + 17-Beast Codex)
+        var topRight = new HBoxContainer();
+        topRight.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        topRight.OffsetLeft = -360;
+        topRight.OffsetRight = -24;
+        topRight.OffsetTop = 22;
+        topRight.OffsetBottom = 56;
+        topRight.Alignment = BoxContainer.AlignmentMode.End;
+        topRight.AddThemeConstantOverride("separation", 8);
+        layer.AddChild(topRight);
+
+        _zoneToggleBtn = CreateHudButton("前往幽翠灵林 · 17妖兽 [M]");
+        _zoneToggleBtn.Pressed += () => { if (_net.IsConnected) _queuedAction = ActionKind.SwitchZone; };
+        topRight.AddChild(_zoneToggleBtn);
+
+        _codexBtn = CreateHudButton("妖兽图鉴 [B]");
+        _codexBtn.Pressed += () =>
+        {
+            if (!_net.IsConnected) return;
+            _mortalPanel.Close();
+            _codexPanel.Toggle(_net.LatestCombat);
+        };
+        topRight.AddChild(_codexBtn);
+
+        // Top-center floating toast
         _noticeLabel = CreateLabel("", 14, new Color(0.96f, 0.95f, 0.88f));
         _noticeLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         _noticeLabel.OffsetLeft = 360;
-        _noticeLabel.OffsetRight = -30;
-        _noticeLabel.OffsetTop = 26;
+        _noticeLabel.OffsetRight = -370;
+        _noticeLabel.OffsetTop = 24;
         _noticeLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _noticeLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _noticeLabel.AddThemeConstantOverride("outline_size", 5);
         _noticeLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         layer.AddChild(_noticeLabel);
 
-        // Bottom-left: Sleek thin HP & Spirit bars (exact xuejin-wendao bottom-left composition!)
+        // Bottom-left: HP & Spirit bars
         var vitalsBox = new VBoxContainer();
         vitalsBox.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
-        vitalsBox.OffsetLeft = 28;
-        vitalsBox.OffsetTop = -66;
-        vitalsBox.OffsetRight = 320;
-        vitalsBox.OffsetBottom = -18;
+        vitalsBox.OffsetLeft = 24;
+        vitalsBox.OffsetTop = -64;
+        vitalsBox.OffsetRight = 270;
+        vitalsBox.OffsetBottom = -16;
         vitalsBox.AddThemeConstantOverride("separation", 6);
         layer.AddChild(vitalsBox);
 
         (_hpBar, _hpText) = AddVitalRow(vitalsBox, "气血", new Color(0.76f, 0.34f, 0.34f));
         (_spiritBar, _spiritText) = AddVitalRow(vitalsBox, "灵力", new Color(0.45f, 0.72f, 0.88f));
 
-        // Bottom-right: Compact key hints + element status
+        // Bottom-center: Complete 6-slot Combat Skill Bar
+        var skillBar = new HBoxContainer();
+        skillBar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        skillBar.OffsetLeft = -330;
+        skillBar.OffsetRight = 330;
+        skillBar.OffsetTop = -64;
+        skillBar.OffsetBottom = -14;
+        skillBar.Alignment = BoxContainer.AlignmentMode.Center;
+        skillBar.AddThemeConstantOverride("separation", 6);
+        layer.AddChild(skillBar);
+
+        _slotSlashLbl = AddSkillSlot(skillBar, "[左/J] 剑击\n连招0/3 · 意0/6", new Color(0.95f, 0.90f, 0.74f));
+        _slotSpellLbl = AddSkillSlot(skillBar, "[E] 寒魄新星\n就绪", new Color(0.62f, 0.90f, 1.0f));
+        _slotBellLbl = AddSkillSlot(skillBar, "[Q] 镇魂铃\n打断/弹反/处决", new Color(1.0f, 0.86f, 0.52f));
+        _slotDodgeLbl = AddSkillSlot(skillBar, "[Space] 身法\n完美闪避·雷影", new Color(0.74f, 0.86f, 1.0f));
+        _slotUltLbl = AddSkillSlot(skillBar, "[R] 万剑归宗\n就绪", new Color(1.0f, 0.92f, 0.64f));
+        _slotFlyLbl = AddSkillSlot(skillBar, "[Shift] 御剑\n御剑疾行", new Color(0.60f, 0.96f, 0.82f));
+
+        // Bottom-right: Element selector indicator
         var rightHints = new VBoxContainer();
         rightHints.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
-        rightHints.OffsetLeft = -460;
-        rightHints.OffsetRight = -24;
-        rightHints.OffsetTop = -64;
-        rightHints.OffsetBottom = -18;
+        rightHints.OffsetLeft = -260;
+        rightHints.OffsetRight = -22;
+        rightHints.OffsetTop = -60;
+        rightHints.OffsetBottom = -16;
         rightHints.AddThemeConstantOverride("separation", 4);
         layer.AddChild(rightHints);
 
@@ -510,26 +727,29 @@ public sealed partial class GameMain : Node3D
         _elementLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         rightHints.AddChild(_elementLabel);
 
-        var keyHint = CreateLabel("WASD 移动  |  F 交互  |  左键 剑击  |  E 灵诀  |  滚轮 缩放", 13, new Color(0.90f, 0.92f, 0.95f));
+        var keyHint = CreateLabel("WASD 移动 · F 交互 · 滚轮 缩放", 12, new Color(0.88f, 0.90f, 0.94f));
         keyHint.HorizontalAlignment = HorizontalAlignment.Right;
         keyHint.AddThemeConstantOverride("outline_size", 4);
         keyHint.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         rightHints.AddChild(keyHint);
 
-        // Contextual interact prompt at bottom-center
+        // Contextual interact prompt above skill bar
         _promptLabel = CreateLabel("", 16, new Color(1.0f, 0.92f, 0.60f));
         _promptLabel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-        _promptLabel.OffsetTop = -60;
-        _promptLabel.OffsetBottom = -28;
+        _promptLabel.OffsetTop = -98;
+        _promptLabel.OffsetBottom = -68;
         _promptLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _promptLabel.AddThemeConstantOverride("outline_size", 6);
         _promptLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.90f));
         _promptLabel.Visible = false;
         layer.AddChild(_promptLabel);
 
-        // Interactive Mortal Life panel (right side)
+        // Interactive Mortal Life panel & 17-Beast Codex panel
         _mortalPanel = new MortalPanel(_font, (siteId, action) => _net.SendMortalAction(siteId, action));
         layer.AddChild(_mortalPanel.Root);
+
+        _codexPanel = new BeastCodexPanel(_font);
+        layer.AddChild(_codexPanel.Root);
 
         // Center Login Overlay
         _loginPanel = CreateInkPanel();
@@ -548,7 +768,7 @@ public sealed partial class GameMain : Node3D
         hero.HorizontalAlignment = HorizontalAlignment.Center;
         loginBox.AddChild(hero);
 
-        var sub = CreateLabel("山门凡居坊 · 从凡尘烟火步入九境仙途", 13, new Color(0.78f, 0.86f, 0.94f));
+        var sub = CreateLabel("山门凡居坊 · 幽翠灵林十七妖兽 · 九境仙途", 13, new Color(0.78f, 0.86f, 0.94f));
         sub.HorizontalAlignment = HorizontalAlignment.Center;
         loginBox.AddChild(sub);
 
@@ -571,16 +791,54 @@ public sealed partial class GameMain : Node3D
         joinBtn.Pressed += StartConnect;
         loginBox.AddChild(joinBtn);
 
-        _loginStatus = CreateLabel("提示：先在终端运行 ./run-server.sh，再开 1~2 个窗口点击入世", 12, new Color(0.86f, 0.82f, 0.68f));
+        _loginStatus = CreateLabel("提示：先在终端运行 ./run-server.sh，再点击入世", 12, new Color(0.86f, 0.82f, 0.68f));
         _loginStatus.HorizontalAlignment = HorizontalAlignment.Center;
         _loginStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         loginBox.AddChild(_loginStatus);
     }
 
+    private Button CreateHudButton(string text)
+    {
+        var btn = new Button { Text = text, CustomMinimumSize = new Vector2(0, 32) };
+        btn.AddThemeFontOverride("font", _font);
+        btn.AddThemeFontSizeOverride("font_size", 13);
+        var style = new StyleBoxFlat
+        {
+            BgColor = new Color(0.10f, 0.16f, 0.22f, 0.84f),
+            BorderColor = new Color(0.76f, 0.66f, 0.45f, 0.65f),
+            BorderWidthBottom = 1, BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1,
+            CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+        btn.AddThemeStyleboxOverride("normal", style);
+        return btn;
+    }
+
+    private Label AddSkillSlot(HBoxContainer parent, string text, Color color)
+    {
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(104, 46) };
+        var style = new StyleBoxFlat
+        {
+            BgColor = new Color(0.08f, 0.12f, 0.18f, 0.84f),
+            BorderColor = new Color(color.R, color.G, color.B, 0.55f),
+            BorderWidthBottom = 1, BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1,
+            CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+        card.AddThemeStyleboxOverride("panel", style);
+        parent.AddChild(card);
+
+        var lbl = CreateLabel(text, 11, color);
+        lbl.HorizontalAlignment = HorizontalAlignment.Center;
+        lbl.VerticalAlignment = VerticalAlignment.Center;
+        card.AddChild(lbl);
+        return lbl;
+    }
+
     private (ProgressBar Bar, Label ValueLabel) AddVitalRow(VBoxContainer parent, string name, Color fill)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
+        row.AddThemeConstantOverride("separation", 8);
         parent.AddChild(row);
 
         var nameLbl = CreateLabel(name, 13, new Color(0.92f, 0.94f, 0.96f));
@@ -594,7 +852,7 @@ public sealed partial class GameMain : Node3D
         row.AddChild(bar);
 
         var valLbl = CreateLabel("100/100", 12, new Color(0.88f, 0.91f, 0.94f));
-        valLbl.CustomMinimumSize = new Vector2(56, 0);
+        valLbl.CustomMinimumSize = new Vector2(54, 0);
         valLbl.AddThemeConstantOverride("outline_size", 4);
         valLbl.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         row.AddChild(valLbl);

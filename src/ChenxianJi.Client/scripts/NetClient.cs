@@ -12,14 +12,17 @@ public sealed class NetClient : IDisposable
 
     public bool IsConnected => _serverPeer is { ConnectionState: ConnectionState.Connected };
     public int LocalPlayerId { get; private set; } = -1;
-    public string ZoneName { get; private set; } = "尘仙山门 · 凡居坊与问剑台";
+    public string ZoneName { get; private set; } = CombatRules.ZoneDisplayName(ZoneId.Sanctuary);
+    public ZoneId CurrentZone { get; private set; } = ZoneId.Sanctuary;
     public string StatusText { get; private set; } = "未连接";
     public string LatestNotice { get; private set; } = "请先运行 ./run-server.sh 启动本地服，再点击入世。";
     public WorldSnapshotMessage? LatestSnapshot { get; private set; }
     public MortalStateView LatestMortal { get; private set; } = new() { Coins = 12, Seeds = 2 };
+    public PlayerCombatStateMessage LatestCombat { get; private set; } = new();
     public Queue<CombatEffectEvent> IncomingEvents { get; } = new();
 
     public event Action<MortalStateView>? MortalStateUpdated;
+    public event Action<PlayerCombatStateMessage>? CombatStateUpdated;
 
     private int _lastSeenEventId;
 
@@ -78,11 +81,24 @@ public sealed class NetClient : IDisposable
                     MortalStateUpdated?.Invoke(view);
                 }
             }
+            else if (type == WirePacket.TypeCombatState)
+            {
+                var state = WirePacket.Decode<PlayerCombatStateMessage>(body);
+                if (state is not null)
+                {
+                    LatestCombat = state;
+                    CurrentZone = state.Zone;
+                    ZoneName = string.IsNullOrEmpty(state.ZoneName) ? CombatRules.ZoneDisplayName(state.Zone) : state.ZoneName;
+                    CombatStateUpdated?.Invoke(state);
+                }
+            }
             else if (type == WirePacket.TypeSnapshot)
             {
                 var snap = WirePacket.Decode<WorldSnapshotMessage>(body);
                 if (snap is null) return;
                 LatestSnapshot = snap;
+                CurrentZone = snap.Zone;
+                ZoneName = CombatRules.ZoneDisplayName(snap.Zone);
                 foreach (var ev in snap.Events)
                 {
                     if (ev.EventId > _lastSeenEventId)

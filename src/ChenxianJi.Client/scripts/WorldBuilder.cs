@@ -6,6 +6,10 @@ namespace ChenxianJi.Client;
 public sealed class SanctuaryVisualRefs
 {
     public required Node3D Root;
+    public required Node3D LightingRoot;
+    public required WorldEnvironment WorldEnv;
+    public required Godot.Environment SanctuaryEnv;
+    public required DirectionalLight3D SunLight;
     public required Node3D RiceSprouts;
     public required Node3D RiceMature;
     public required Node3D FishingFloat;
@@ -31,7 +35,7 @@ public static class WorldBuilder
         };
     }
 
-    private static Node3D? InstantiateBlenderModel(string stem)
+    public static Node3D? InstantiateBlenderModel(string stem)
     {
         if (!ModelCache.TryGetValue(stem, out var packed))
         {
@@ -76,7 +80,9 @@ public static class WorldBuilder
             GlowBloom = 0.16f,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
         };
-        root.AddChild(new WorldEnvironment { Environment = env });
+        var lightingRoot = new Node3D { Name = "SharedLighting" };
+        var worldEnv = new WorldEnvironment { Environment = env };
+        lightingRoot.AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
         {
@@ -87,7 +93,7 @@ public static class WorldBuilder
             ShadowNormalBias = 1.2f,
         };
         sun.RotationDegrees = new Vector3(-46f, -36f, 0f);
-        root.AddChild(sun);
+        lightingRoot.AddChild(sun);
 
         var rimFill = new DirectionalLight3D
         {
@@ -96,7 +102,7 @@ public static class WorldBuilder
             ShadowEnabled = false,
         };
         rimFill.RotationDegrees = new Vector3(-26f, 145f, 0f);
-        root.AddChild(rimFill);
+        lightingRoot.AddChild(rimFill);
 
         // Shared Normal-Mapped PBR ground materials
         var courtyardStone = ArtKit.CreateCourtyardStoneMat(new Vector2(6.5f, 5.0f));
@@ -252,6 +258,10 @@ public static class WorldBuilder
         return new SanctuaryVisualRefs
         {
             Root = root,
+            LightingRoot = lightingRoot,
+            WorldEnv = worldEnv,
+            SanctuaryEnv = env,
+            SunLight = sun,
             RiceSprouts = riceSprouts,
             RiceMature = riceMature,
             FishingFloat = fishingFloat,
