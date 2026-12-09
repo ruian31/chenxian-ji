@@ -78,6 +78,10 @@ public sealed class ActorState
 
     public float RespawnTimer { get; set; }
     public float PatrolAngle { get; set; }
+    public float RoamTargetX { get; set; }
+    public float RoamTargetZ { get; set; }
+    public float RoamPauseTimer { get; set; }
+    public bool HasRoamTarget { get; set; }
 
     public MortalState Mortal { get; } = new();
     public Dictionary<string, int> BeastDrops { get; } = new(StringComparer.Ordinal);
@@ -225,8 +229,11 @@ public sealed class WorldSimulation
             Z = def.HomeZ,
             HomeX = def.HomeX,
             HomeZ = def.HomeZ,
-            FacingX = 0f,
-            FacingZ = 1f,
+            RoamTargetX = def.HomeX,
+            RoamTargetZ = def.HomeZ,
+            RoamPauseTimer = 1.2f + (id % 7) * 0.65f,
+            FacingX = MathF.Sin(id * 1.1f),
+            FacingZ = MathF.Cos(id * 1.1f),
             PatrolAngle = (id % 17) * 0.37f,
         };
     }
@@ -503,6 +510,7 @@ public sealed class WorldSimulation
         if (beast.Hp <= 0)
         {
             beast.Stage = ActorStage.Dead;
+            beast.StageTimer = MathF.Max(0f, beast.StageTimer - dt);
             beast.RespawnTimer -= dt;
             if (beast.RespawnTimer <= 0f)
             {
@@ -515,6 +523,8 @@ public sealed class WorldSimulation
                 beast.Z = def.HomeZ;
                 beast.Stage = ActorStage.Idle;
                 beast.Engaged = false;
+                beast.HasRoamTarget = false;
+                beast.RoamPauseTimer = 2.0f;
                 beast.StageTimer = 0f;
                 beast.StageDuration = 0f;
             }
@@ -633,39 +643,66 @@ public sealed class WorldSimulation
             return;
         }
 
-        // Not engaged -> gently return home or roam slightly near home
+        // Not engaged -> natural Idle-Rest <-> Waypoint-Stroll near home (no dizzy spinning in circles!)
         if (!beast.Engaged || target is null)
         {
-            beast.PatrolAngle += dt * 0.55f;
-            var roamX = beast.HomeX + MathF.Cos(beast.PatrolAngle) * 1.15f;
-            var roamZ = beast.HomeZ + MathF.Sin(beast.PatrolAngle) * 1.15f;
-            var hx = roamX - beast.X;
-            var hz = roamZ - beast.Z;
-            var hLen = MathF.Sqrt(hx * hx + hz * hz);
-            if (hLen > 0.2f)
+            var distFromHome = MathF.Sqrt((beast.X - beast.HomeX) * (beast.X - beast.HomeX) + (beast.Z - beast.HomeZ) * (beast.Z - beast.HomeZ));
+            if (!beast.HasRoamTarget && distFromHome > 3.2f)
             {
-                beast.FacingX = hx / hLen;
-                beast.FacingZ = hz / hLen;
-                var walkSpd = def.MoveSpeed * 0.45f;
-                var step = MathF.Min(hLen, walkSpd * dt);
-                (beast.X, beast.Z) = WorldCollisions.ResolvePosition(
-                    beast.X + beast.FacingX * step,
-                    beast.Z + beast.FacingZ * step,
-                    ZoneId.Wilds, def.Radius);
-                beast.Stage = ActorStage.Walk;
+                beast.RoamTargetX = beast.HomeX;
+                beast.RoamTargetZ = beast.HomeZ;
+                beast.HasRoamTarget = true;
             }
-            else
+
+            if (!beast.HasRoamTarget)
             {
                 beast.Stage = ActorStage.Idle;
+                beast.RoamPauseTimer -= dt;
+                if (beast.RoamPauseTimer <= 0f)
+                {
+                    var ang = (float)(_rng.NextDouble() * Math.PI * 2.0);
+                    var rad = 0.9f + (float)_rng.NextDouble() * 1.9f;
+                    var (tx, tz) = WorldCollisions.ResolvePosition(
+                        beast.HomeX + MathF.Cos(ang) * rad,
+                        beast.HomeZ + MathF.Sin(ang) * rad,
+                        ZoneId.Wilds, def.Radius);
+                    beast.RoamTargetX = tx;
+                    beast.RoamTargetZ = tz;
+                    beast.HasRoamTarget = true;
+                }
+                return;
             }
+
+            var hx = beast.RoamTargetX - beast.X;
+            var hz = beast.RoamTargetZ - beast.Z;
+            var hLen = MathF.Sqrt(hx * hx + hz * hz);
+            if (hLen <= 0.28f)
+            {
+                beast.HasRoamTarget = false;
+                beast.RoamPauseTimer = 2.6f + (float)_rng.NextDouble() * 3.4f;
+                beast.Stage = ActorStage.Idle;
+                return;
+            }
+
+            var dirX = hx / hLen;
+            var dirZ = hz / hLen;
+            SmoothFace(beast, dirX, dirZ, dt * 6.5f);
+            var walkSpd = def.MoveSpeed * 0.42f;
+            var step = MathF.Min(hLen, walkSpd * dt);
+            (beast.X, beast.Z) = WorldCollisions.ResolvePosition(
+                beast.X + dirX * step,
+                beast.Z + dirZ * step,
+                ZoneId.Wilds, def.Radius);
+            SeparateFromOtherBeasts(beast, def.Radius, dt);
+            beast.Stage = ActorStage.Walk;
             return;
         }
 
         // Engaged with player
+        beast.HasRoamTarget = false;
         var toX = (target.X - beast.X) / MathF.Max(0.001f, dist);
         var toZ = (target.Z - beast.Z) / MathF.Max(0.001f, dist);
-        beast.FacingX = toX;
-        beast.FacingZ = toZ;
+        SmoothFace(beast, toX, toZ, dt * 11f);
 
         if (dist <= def.AttackRange && beast.AttackCooldown <= 0f)
         {
@@ -694,11 +731,46 @@ public sealed class WorldSimulation
             var nx = beast.X + toX * spd * dt;
             var nz = beast.Z + toZ * spd * dt;
             (beast.X, beast.Z) = WorldCollisions.ResolvePosition(nx, nz, ZoneId.Wilds, def.Radius);
+            SeparateFromOtherBeasts(beast, def.Radius, dt);
             beast.Stage = ActorStage.Walk;
         }
         else
         {
             beast.Stage = ActorStage.Idle;
+        }
+    }
+
+    private static void SmoothFace(ActorState actor, float targetX, float targetZ, float blend)
+    {
+        var t = Math.Clamp(blend, 0f, 1f);
+        var fx = actor.FacingX + (targetX - actor.FacingX) * t;
+        var fz = actor.FacingZ + (targetZ - actor.FacingZ) * t;
+        var len = MathF.Sqrt(fx * fx + fz * fz);
+        if (len > 0.001f)
+        {
+            actor.FacingX = fx / len;
+            actor.FacingZ = fz / len;
+        }
+    }
+
+    private void SeparateFromOtherBeasts(ActorState beast, float radius, float dt)
+    {
+        foreach (var other in _actors.Values)
+        {
+            if (other.Id == beast.Id || !other.IsBeast || other.Hp <= 0) continue;
+            var dx = beast.X - other.X;
+            var dz = beast.Z - other.Z;
+            var minDist = radius + other.BeastDef!.Radius + 0.15f;
+            var d2 = dx * dx + dz * dz;
+            if (d2 < minDist * minDist && d2 > 0.0001f)
+            {
+                var d = MathF.Sqrt(d2);
+                var push = (minDist - d) * MathF.Min(dt * 4.5f, 0.45f);
+                (beast.X, beast.Z) = WorldCollisions.ResolvePosition(
+                    beast.X + (dx / d) * push,
+                    beast.Z + (dz / d) * push,
+                    ZoneId.Wilds, radius);
+            }
         }
     }
 
@@ -1395,6 +1467,8 @@ public sealed class WorldSimulation
 
         if (target.IsBeast && target.BeastDef is { } beast)
         {
+            target.StageTimer = 1.25f;
+            target.StageDuration = 1.25f;
             target.RespawnTimer = 12.0f;
             var drop = beast.Drops[_rng.Next(beast.Drops.Count)];
             source.BeastDrops[drop.Id] = source.BeastDrops.GetValueOrDefault(drop.Id) + 1;
