@@ -1,0 +1,10 @@
+bin/
+obj/
+.godot/
+.vs/
+*.user
+*.tmp
+*.blend
+*.blend1
+.git-commit-message.txt
+*.log
