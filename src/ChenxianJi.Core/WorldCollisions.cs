@@ -2,6 +2,7 @@ namespace ChenxianJi.Core;
 
 public readonly record struct BoxCollider2D(float CenterX, float CenterZ, float HalfX, float HalfZ);
 public readonly record struct CircleCollider2D(float X, float Z, float Radius);
+public readonly record struct OccluderBox3D(float CenterX, float CenterZ, float HalfX, float HalfZ, float Height);
 
 public static class WorldCollisions
 {
@@ -36,9 +37,10 @@ public static class WorldCollisions
         new(-10.5f, 13.5f, 3.85f, 0.16f),   // 稻田南栅栏
 
         // Expanded East Ancient Commercial Street (古坊商街)
-        new(23.5f, 13.5f, 2.55f, 1.85f),    // 打铁铺
-        new(23.8f, 21.2f, 2.55f, 1.85f),    // 回春药铺
-        new(22.8f, 30.8f, 3.25f, 2.25f),    // 望山酒肆
+        new(23.5f, 13.5f, 2.68f, 1.98f),    // 打铁铺
+        new(23.8f, 21.2f, 2.74f, 2.12f),    // 回春药铺
+        new(22.8f, 30.8f, 3.45f, 2.55f),    // 望山酒肆
+        new(24.45f, 34.35f, 0.85f, 0.95f),  // 酒肆露天木桌长凳
         new(30.2f, 25.5f, 1.25f, 3.10f),    // 古坊染布晾架
         new(16.6f, 25.2f, 1.15f, 0.72f),    // 东街独轮运粮车
         new(19.2f, 8.2f, 1.15f, 0.72f),     // 粮栈旁运粮车
@@ -50,13 +52,19 @@ public static class WorldCollisions
 
         // Expanded West Agricultural Hamlet & Courtyard Cottages (西侧农桑与民居院落)
         new(-21.8f, 4.9f, 1.15f, 1.45f),    // 溪畔木水车与引水槽
-        new(-24.2f, 23.2f, 2.55f, 1.80f),   // 西北院青瓦白墙民居
-        new(-29.8f, 29.8f, 2.55f, 1.80f),   // 西院青瓦白墙民居
-        new(-20.8f, 33.0f, 2.55f, 1.80f),   // 西南院青瓦白墙民居
+        new(-24.2f, 23.2f, 2.74f, 1.98f),   // 西北院青瓦白墙民居
+        new(-29.8f, 29.8f, 2.78f, 2.15f),   // 西院青瓦白墙民居
+        new(-20.8f, 33.0f, 2.74f, 1.98f),   // 西南院青瓦白墙民居
         new(-27.2f, 26.8f, 0.95f, 0.68f),   // 西院独轮车
+        new(-30.5f, 13.4f, 0.22f, 6.20f),   // 西畦梯田竹篱笆
+        new(-28.4f, 23.6f, 1.80f, 0.24f),   // 西北院竹篱笆
+        new(-25.8f, 34.4f, 2.10f, 0.24f),   // 西南院竹篱笆
+        new(-17.8f, 29.8f, 0.24f, 1.70f),   // 东侧院墙竹篱笆
+        new(-28.6f, 32.8f, 0.62f, 0.52f),   // 西院柴火垛
+        new(-18.2f, 24.4f, 0.62f, 0.52f),   // 院边柴火垛
 
         // Southwest Earth God Shrine (土地祠)
-        new(-11.8f, 34.4f, 1.25f, 1.15f),   // 土地祠
+        new(-11.8f, 34.4f, 1.32f, 1.25f),   // 土地祠
     ];
 
     public static readonly IReadOnlyList<CircleCollider2D> Circles =
@@ -70,6 +78,10 @@ public static class WorldCollisions
         new(4.75f, 27.8f, 1.00f),
         // Ancient wishing ginkgo tree (红绸祈愿古树)
         new(-8.0f, 33.4f, 1.25f),
+        // Conical straw haystacks (稻草垛) & scarecrow (稻草人)
+        new(-31.6f, 24.5f, 0.78f), new(-32.4f, 26.8f, 0.70f),
+        new(-24.6f, 36.2f, 0.76f), new(12.8f, 28.4f, 0.72f),
+        new(-19.8f, 12.9f, 0.42f),
 
         // Residents (8 ancient villagers)
         new(7.8f, 8.4f, 0.42f),     // 钱掌柜
@@ -108,6 +120,144 @@ public static class WorldCollisions
         new(-3.5f, 8.2f, 0.30f), new(3.5f, 8.2f, 0.30f),
         new(-4.5f, -13.5f, 0.30f), new(4.5f, -13.5f, 0.30f),
     ];
+
+    /// <summary>
+    /// 3D roof/wall/canopy occluders used by the camera auto-orbit system to detect when the player
+    /// is hidden behind a building or tall structure.
+    /// </summary>
+    public static readonly IReadOnlyList<OccluderBox3D> SanctuaryOccluders =
+    [
+        // Northern pavilions & awakening stele
+        new(-12.2f, -7.2f, 3.85f, 2.85f, 5.6f),
+        new(12.2f, -7.2f, 3.85f, 2.85f, 5.6f),
+        new(0.0f, -9.1f, 0.90f, 0.50f, 3.0f),
+
+        // Core mortal pavilions & stalls
+        new(-14.8f, 5.6f, 3.40f, 2.40f, 5.2f),   // 山门客舍
+        new(15.0f, 5.6f, 3.40f, 2.40f, 5.2f),    // 粮栈
+        new(10.2f, 8.8f, 2.40f, 1.75f, 3.8f),    // 凡居集市
+        new(10.6f, 14.8f, 2.40f, 1.75f, 3.8f),   // 木作工棚
+        new(11.4f, 20.0f, 2.40f, 1.75f, 3.8f),   // 山风茶棚
+        new(0.0f, 17.2f, 1.40f, 0.80f, 3.1f),    // 照灵镜
+
+        // Expanded East Ancient Commercial Street
+        new(23.5f, 13.5f, 2.85f, 2.15f, 4.6f),   // 打铁铺
+        new(23.8f, 21.2f, 2.90f, 2.25f, 4.5f),   // 回春药铺
+        new(22.8f, 30.8f, 3.65f, 2.75f, 7.4f),   // 望山酒肆 (二层楼)
+        new(30.2f, 25.5f, 1.30f, 3.00f, 2.7f),   // 古坊染布晾架
+
+        // South Paifang Archway
+        new(0.0f, 38.6f, 4.60f, 1.10f, 6.6f),    // 凡居古坊牌坊
+
+        // West Cottages, Pavilion, Shrine & Wishing Tree
+        new(-24.2f, 23.2f, 2.90f, 2.15f, 4.4f),  // 西北院民居
+        new(-29.8f, 29.8f, 3.00f, 2.25f, 4.4f),  // 西院民居
+        new(-20.8f, 33.0f, 2.90f, 2.15f, 4.4f),  // 西南院民居
+        new(-11.8f, 20.4f, 2.05f, 2.05f, 4.6f),  // 观荷六角亭
+        new(-11.8f, 34.4f, 1.35f, 1.25f, 2.8f),  // 土地祠
+        new(-8.0f, 33.4f, 2.40f, 2.40f, 5.2f),   // 红绸祈愿古树
+    ];
+
+    public const float DefaultCamHorizontalDist = 22.4722f; // sqrt(8^2 + 21^2)
+    public const float DefaultCamHeight = 17.0f;
+
+    public static bool IsCameraOccluded(
+        float playerX,
+        float playerZ,
+        float camYaw,
+        float camExtraHeight = 0f,
+        ZoneId zone = ZoneId.Sanctuary,
+        float margin = 0.25f)
+    {
+        if (zone != ZoneId.Sanctuary) return false;
+
+        var dirX = MathF.Sin(camYaw) * DefaultCamHorizontalDist;
+        var dirY = DefaultCamHeight + camExtraHeight;
+        var dirZ = MathF.Cos(camYaw) * DefaultCamHorizontalDist;
+
+        // Check ray from player torso (Y=1.15) toward orthographic camera direction
+        var rayOx = playerX;
+        var rayOy = 1.15f;
+        var rayOz = playerZ;
+
+        foreach (var box in SanctuaryOccluders)
+        {
+            if (RayHitsBox3D(
+                rayOx, rayOy, rayOz,
+                dirX, dirY, dirZ,
+                box.CenterX - box.HalfX - margin, box.CenterX + box.HalfX + margin,
+                0f, box.Height + margin * 0.5f,
+                box.CenterZ - box.HalfZ - margin, box.CenterZ + box.HalfZ + margin))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static (float Yaw, float ExtraHeight, bool FoundClear) FindBestClearCameraYaw(
+        float playerX,
+        float playerZ,
+        float currentYaw,
+        ZoneId zone = ZoneId.Sanctuary)
+    {
+        // Search symmetrically in increasing angular steps so we pick the minimal turn needed
+        float[] offsetsDeg = [0f, 35f, -35f, 65f, -65f, 95f, -95f, 130f, -130f, 165f, -165f, 180f];
+        foreach (var deg in offsetsDeg)
+        {
+            var cand = NormalizeAngle(currentYaw + deg * (MathF.PI / 180f));
+            if (!IsCameraOccluded(playerX, playerZ, cand, 0f, zone, margin: 0.35f))
+                return (cand, 0f, true);
+        }
+
+        // If tightly boxed between two tall buildings, lift camera steeper overhead as well
+        const float liftHeight = 9.0f;
+        foreach (var deg in offsetsDeg)
+        {
+            var cand = NormalizeAngle(currentYaw + deg * (MathF.PI / 180f));
+            if (!IsCameraOccluded(playerX, playerZ, cand, liftHeight, zone, margin: 0.20f))
+                return (cand, liftHeight, true);
+        }
+
+        return (currentYaw, liftHeight, false);
+    }
+
+    public static float NormalizeAngle(float rad)
+    {
+        while (rad > MathF.PI) rad -= MathF.PI * 2f;
+        while (rad < -MathF.PI) rad += MathF.PI * 2f;
+        return rad;
+    }
+
+    private static bool RayHitsBox3D(
+        float ox, float oy, float oz,
+        float dx, float dy, float dz,
+        float minX, float maxX,
+        float minY, float maxY,
+        float minZ, float maxZ)
+    {
+        var tMin = 0.01f;
+        var tMax = 1.0f;
+
+        if (!Slab(ox, dx, minX, maxX, ref tMin, ref tMax)) return false;
+        if (!Slab(oy, dy, minY, maxY, ref tMin, ref tMax)) return false;
+        if (!Slab(oz, dz, minZ, maxZ, ref tMin, ref tMax)) return false;
+        return tMax >= tMin;
+    }
+
+    private static bool Slab(float o, float d, float minV, float maxV, ref float tMin, ref float tMax)
+    {
+        if (MathF.Abs(d) < 1e-6f)
+            return o >= minV && o <= maxV;
+
+        var inv = 1f / d;
+        var t1 = (minV - o) * inv;
+        var t2 = (maxV - o) * inv;
+        if (t1 > t2) (t1, t2) = (t2, t1);
+        tMin = MathF.Max(tMin, t1);
+        tMax = MathF.Min(tMax, t2);
+        return tMin <= tMax;
+    }
 
     public static (float X, float Z) ResolvePosition(float x, float z, float radius = PlayerRadius)
         => ResolvePosition(x, z, ZoneId.Sanctuary, radius);

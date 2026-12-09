@@ -44,8 +44,10 @@ public sealed partial class GameMain : Node3D
     private Label _slotUltLbl = null!;
     private Label _slotFlyLbl = null!;
 
-    // Exact orthographic isometric offset from xuejin-wendao/src/app/scene-host.js
-    private static readonly Vector3 CameraOffset = new(8f, 17f, 21f);
+    // Default orthographic isometric offset (8, 17, 21) expressed in polar form for 360° orbit + auto-unocclude
+    private static readonly float BaseCamYaw = MathF.Atan2(8f, 21f);
+    private const float CamHorizontalDist = WorldCollisions.DefaultCamHorizontalDist;
+    private const float CamBaseHeight = WorldCollisions.DefaultCamHeight;
 
     private ZoneId _activeZone = ZoneId.Sanctuary;
     private ElementType _selectedElement = ElementType.Frost;
@@ -54,6 +56,20 @@ public sealed partial class GameMain : Node3D
     private float _animTime;
     private float _orthoSize = 18.6f;
     private Vector3 _camFocus = new(0f, 0f, 7.0f);
+    private float _camYaw = BaseCamYaw;
+    private float _manualBaseYaw = BaseCamYaw;
+    private float _targetCamYaw = BaseCamYaw;
+    private float _camExtraHeight;
+    private float _targetCamExtraHeight;
+    private float _moveBasisYaw = BaseCamYaw;
+    private Vector2 _lastRawMove;
+    private bool _isDraggingCamera;
+    private bool _isAutoOrbitActive;
+    private float _occludedTimer;
+    private float _clearTimer;
+    private float _manualHoldTimer;
+    private Vector3 _localPlayerPos = new(0f, 0f, 8.2f);
+    private bool _hasLocalPlayer;
     private Vector2 _lastAim = new(0f, 1f);
     private string _nearbySiteId = "";
     private bool _nearbyIsNorthAltar;
@@ -93,7 +109,7 @@ public sealed partial class GameMain : Node3D
             Near = 0.2f,
             Far = 160f,
             Current = true,
-            Position = _camFocus + CameraOffset,
+            Position = _camFocus + ComputeCameraOffset(_camYaw, 0f),
         };
         AddChild(_camera);
         _camera.LookAt(_camFocus, Vector3.Up);
@@ -208,19 +224,53 @@ public sealed partial class GameMain : Node3D
                 case Key.R when !IsAnyModalOpen(): _queuedAction = ActionKind.MyriadSwords; break;
                 case Key.Shift when !IsAnyModalOpen(): _queuedAction = ActionKind.ToggleFlight; break;
                 case Key.Space when !IsAnyModalOpen(): _queuedAction = ActionKind.Dodge; break;
+                case Key.C when !IsAnyModalOpen(): ResetCameraOrbit(); break;
                 case Key.F: HandleInteractKey(); break;
             }
         }
-        else if (@event is InputEventMouseButton mb && mb.Pressed)
+        else if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.WheelUp)
-                _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 34.0f);
-            else if (mb.ButtonIndex == MouseButton.WheelDown)
-                _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 34.0f);
-            else if (mb.ButtonIndex == MouseButton.Left && !IsAnyModalOpen())
-                _queuedAction = ActionKind.SwordSlash;
+            if (mb.ButtonIndex == MouseButton.Right)
+            {
+                _isDraggingCamera = mb.Pressed && !IsAnyModalOpen();
+            }
+            else if (mb.Pressed)
+            {
+                if (mb.ButtonIndex == MouseButton.WheelUp)
+                    _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 34.0f);
+                else if (mb.ButtonIndex == MouseButton.WheelDown)
+                    _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 34.0f);
+                else if (mb.ButtonIndex == MouseButton.Middle && !IsAnyModalOpen())
+                    ResetCameraOrbit();
+                else if (mb.ButtonIndex == MouseButton.Left && !IsAnyModalOpen())
+                    _queuedAction = ActionKind.SwordSlash;
+            }
+        }
+        else if (@event is InputEventMouseMotion mm && _isDraggingCamera && !IsAnyModalOpen())
+        {
+            _manualBaseYaw = WorldCollisions.NormalizeAngle(_manualBaseYaw - mm.Relative.X * 0.0068f);
+            _targetCamYaw = _manualBaseYaw;
+            _targetCamExtraHeight = 0f;
+            _isAutoOrbitActive = false;
+            _occludedTimer = 0f;
+            _clearTimer = 0f;
+            _manualHoldTimer = 1.6f;
         }
     }
+
+    private void ResetCameraOrbit()
+    {
+        _manualBaseYaw = BaseCamYaw;
+        _targetCamYaw = BaseCamYaw;
+        _targetCamExtraHeight = 0f;
+        _isAutoOrbitActive = false;
+        _occludedTimer = 0f;
+        _clearTimer = 0f;
+        _manualHoldTimer = 0.8f;
+    }
+
+    private static Vector3 ComputeCameraOffset(float yaw, float extraHeight) =>
+        new(MathF.Sin(yaw) * CamHorizontalDist, CamBaseHeight + extraHeight, MathF.Cos(yaw) * CamHorizontalDist);
 
     private void HandleInteractKey()
     {
@@ -289,9 +339,14 @@ public sealed partial class GameMain : Node3D
             SendCurrentInput();
         }
 
+        UpdateSmartCamera(dt);
+
         _camera.Size = Mathf.Lerp(_camera.Size, _orthoSize, MathF.Min(1f, dt * 8f));
-        var desiredCamPos = _camFocus + CameraOffset;
-        _camera.Position = _camera.Position.Lerp(desiredCamPos, MathF.Min(1f, dt * 6f));
+        var yawLerpSpeed = _isDraggingCamera ? 18f : 5.2f;
+        _camYaw = Mathf.LerpAngle(_camYaw, _targetCamYaw, MathF.Min(1f, dt * yawLerpSpeed));
+        _camExtraHeight = Mathf.Lerp(_camExtraHeight, _targetCamExtraHeight, MathF.Min(1f, dt * 4.6f));
+        var desiredCamPos = _camFocus + ComputeCameraOffset(_camYaw, _camExtraHeight);
+        _camera.Position = _camera.Position.Lerp(desiredCamPos, MathF.Min(1f, dt * (_isDraggingCamera ? 16f : 7.5f)));
         _camera.LookAt(_camFocus + new Vector3(0f, 0.5f, 0f), Vector3.Up);
 
         if (_screenshotPath is not null && !_loginPanel.Visible && (!_autoSwitchWilds || _activeZone == ZoneId.Wilds))
@@ -427,6 +482,78 @@ public sealed partial class GameMain : Node3D
         }
     }
 
+    private void UpdateSmartCamera(float dt)
+    {
+        if (!_hasLocalPlayer || _camOverride is not null) return;
+
+        if (_manualHoldTimer > 0f)
+            _manualHoldTimer = MathF.Max(0f, _manualHoldTimer - dt);
+
+        if (_isDraggingCamera)
+        {
+            _occludedTimer = 0f;
+            _clearTimer = 0f;
+            return;
+        }
+
+        var blocked = WorldCollisions.IsCameraOccluded(
+            _localPlayerPos.X,
+            _localPlayerPos.Z,
+            _targetCamYaw,
+            _targetCamExtraHeight,
+            _activeZone,
+            margin: 0.25f);
+
+        if (blocked && _manualHoldTimer <= 0f)
+        {
+            _clearTimer = 0f;
+            _occludedTimer += dt;
+            if (_occludedTimer >= 0.14f)
+            {
+                var (bestYaw, bestHeight, _) = WorldCollisions.FindBestClearCameraYaw(
+                    _localPlayerPos.X,
+                    _localPlayerPos.Z,
+                    _targetCamYaw,
+                    _activeZone);
+                _targetCamYaw = bestYaw;
+                _targetCamExtraHeight = bestHeight;
+                _isAutoOrbitActive = true;
+                _occludedTimer = 0f;
+            }
+            return;
+        }
+
+        _occludedTimer = 0f;
+        var yawDiffFromBase = MathF.Abs(WorldCollisions.NormalizeAngle(_targetCamYaw - _manualBaseYaw));
+        if (_isAutoOrbitActive && (yawDiffFromBase > 0.04f || _targetCamExtraHeight > 0.05f))
+        {
+            // Only return to the user's base yaw when it is comfortably clear (hysteresis prevents ping-ponging)
+            var baseBlocked = WorldCollisions.IsCameraOccluded(
+                _localPlayerPos.X,
+                _localPlayerPos.Z,
+                _manualBaseYaw,
+                0f,
+                _activeZone,
+                margin: 0.72f);
+
+            if (!baseBlocked)
+            {
+                _clearTimer += dt;
+                if (_clearTimer >= 0.65f)
+                {
+                    _targetCamYaw = _manualBaseYaw;
+                    _targetCamExtraHeight = 0f;
+                    _isAutoOrbitActive = false;
+                    _clearTimer = 0f;
+                }
+            }
+            else
+            {
+                _clearTimer = 0f;
+            }
+        }
+    }
+
     private void SendCurrentInput()
     {
         var rawX = 0f;
@@ -439,12 +566,18 @@ public sealed partial class GameMain : Node3D
             if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) rawY -= 1f;
         }
 
-        var camFwd = -_camera.GlobalTransform.Basis.Z;
-        camFwd.Y = 0f;
-        camFwd = camFwd.Normalized();
-        var camRight = _camera.GlobalTransform.Basis.X;
-        camRight.Y = 0f;
-        camRight = camRight.Normalized();
+        // Keep WASD direction stable mid-stride while camera is auto-orbiting around a building;
+        // resync immediately on manual drag, key release, or directional input change.
+        var rawVec = new Vector2(rawX, rawY);
+        var autoOrbitingNow = MathF.Abs(WorldCollisions.NormalizeAngle(_camYaw - _targetCamYaw)) > 0.04f && !_isDraggingCamera;
+        if (_isDraggingCamera || rawVec.LengthSquared() < 0.01f || (rawVec - _lastRawMove).LengthSquared() > 0.01f || !autoOrbitingNow)
+        {
+            _moveBasisYaw = _camYaw;
+        }
+        _lastRawMove = rawVec;
+
+        var camFwd = new Vector3(-MathF.Sin(_moveBasisYaw), 0f, -MathF.Cos(_moveBasisYaw));
+        var camRight = new Vector3(MathF.Cos(_moveBasisYaw), 0f, -MathF.Sin(_moveBasisYaw));
         var worldMove = camRight * rawX + camFwd * rawY;
 
         var action = _queuedAction;
@@ -502,8 +635,13 @@ public sealed partial class GameMain : Node3D
 
         if (localActor is not null)
         {
+            _localPlayerPos = new Vector3(localActor.X, 0f, localActor.Z);
+            _hasLocalPlayer = true;
             if (_camOverride is null)
-                _camFocus = _camFocus.Lerp(new Vector3(localActor.X, 0f, localActor.Z - 1.2f), MathF.Min(1f, dt * 6f));
+            {
+                var lead = new Vector3(-MathF.Sin(_camYaw), 0f, -MathF.Cos(_camYaw)) * 0.9f;
+                _camFocus = _camFocus.Lerp(_localPlayerPos + lead, MathF.Min(1f, dt * 6f));
+            }
             var realmName = Realms.Get(localActor.RealmRank).Name;
             var mortal = _net.LatestMortal;
             var combat = _net.LatestCombat;
@@ -743,7 +881,7 @@ public sealed partial class GameMain : Node3D
         // Bottom-right: Element selector indicator
         var rightHints = new VBoxContainer();
         rightHints.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
-        rightHints.OffsetLeft = -260;
+        rightHints.OffsetLeft = -345;
         rightHints.OffsetRight = -22;
         rightHints.OffsetTop = -60;
         rightHints.OffsetBottom = -16;
@@ -756,7 +894,7 @@ public sealed partial class GameMain : Node3D
         _elementLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         rightHints.AddChild(_elementLabel);
 
-        var keyHint = CreateLabel("WASD 移动 · F 交互 · 滚轮 缩放", 12, new Color(0.88f, 0.90f, 0.94f));
+        var keyHint = CreateLabel("WASD 移动 · 右键转镜头 · C 回正 · F 交互 · 滚轮缩放", 12, new Color(0.88f, 0.90f, 0.94f));
         keyHint.HorizontalAlignment = HorizontalAlignment.Right;
         keyHint.AddThemeConstantOverride("outline_size", 4);
         keyHint.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));

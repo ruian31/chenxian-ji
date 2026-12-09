@@ -133,6 +133,19 @@ public sealed class CoreAndWorldTests
         var (pillarX, pillarZ) = WorldCollisions.ResolvePosition(3.35f, 38.6f);
         Assert.True(MathF.Abs(pillarX - 3.35f) > 0.2f || MathF.Abs(pillarZ - 38.6f) > 0.2f, "Paifang pillar should collide");
 
+        // All new major ancient buildings must push players cleanly outside their footprints
+        foreach (var (bx, bz) in new[]
+        {
+            (23.5f, 13.5f), (23.8f, 21.2f), (22.8f, 30.8f),
+            (-24.2f, 23.2f), (-29.8f, 29.8f), (-20.8f, 33.0f),
+            (-11.8f, 34.4f), (-3.8f, 26.8f), (-8.0f, 33.4f),
+        })
+        {
+            var (rx, rz) = WorldCollisions.ResolvePosition(bx, bz);
+            var pushed = MathF.Sqrt((rx - bx) * (rx - bx) + (rz - bz) * (rz - bz));
+            Assert.True(pushed > 1.0f, $"Building at ({bx}, {bz}) should block players, pushed={pushed}");
+        }
+
         // Verify all new ancient mortal sites & gameplay actions work
         var world = new WorldSimulation();
         var player = world.AddPlayer("青砚");
@@ -171,5 +184,24 @@ public sealed class CoreAndWorldTests
         // New residents chat
         var (chat, _) = world.HandleMortalAction(player.Id, "resident_blacksmith", "chat");
         Assert.Contains("陈铁山", chat!.Message);
+    }
+
+    [Fact]
+    public void SmartCameraOcclusion_DetectsHiddenPlayerAndFindsClearYaw()
+    {
+        var baseYaw = MathF.Atan2(8f, 21f);
+
+        // Open village square should NOT be occluded at default camera yaw
+        Assert.False(WorldCollisions.IsCameraOccluded(0.0f, 10.0f, baseYaw));
+
+        // Standing directly behind the tall 2-story tavern (22.8, 30.8) along the north alley (21.5, 26.8)
+        // MUST be detected as occluded from the default SE camera angle!
+        Assert.True(WorldCollisions.IsCameraOccluded(21.5f, 26.8f, baseYaw));
+
+        // Auto-orbit solver MUST find a clear unobscured camera angle
+        var (clearYaw, extraHeight, found) = WorldCollisions.FindBestClearCameraYaw(21.5f, 26.8f, baseYaw);
+        Assert.True(found, "Expected smart camera to find an unobstructed angle behind the tavern");
+        Assert.False(WorldCollisions.IsCameraOccluded(21.5f, 26.8f, clearYaw, extraHeight));
+        Assert.True(MathF.Abs(WorldCollisions.NormalizeAngle(clearYaw - baseYaw)) > 0.2f);
     }
 }
