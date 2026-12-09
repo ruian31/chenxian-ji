@@ -204,4 +204,95 @@ public sealed class CoreAndWorldTests
         Assert.False(WorldCollisions.IsCameraOccluded(21.5f, 26.8f, clearYaw, extraHeight));
         Assert.True(MathF.Abs(WorldCollisions.NormalizeAngle(clearYaw - baseYaw)) > 0.2f);
     }
+
+    [Fact]
+    public void SouthAncientRoadAndQingxiFerryDock_CollisionsPiersAndGameplayWorkEndToEnd()
+    {
+        // Off-pier into southern Qingxi riverbay must be blocked cleanly at the stone embankment (Z <= 60.0)
+        var (_, shoreZ) = WorldCollisions.ResolvePosition(10.0f, 62.0f);
+        Assert.True(shoreZ <= 60.0f, $"Expected player stopped at southern riverbank, got Z={shoreZ}");
+
+        // Main cargo pier (0, 63.0) & west fishing pier (-15.5, 62.5) must be walkable and hit their sites
+        var (mpX, mpZ) = WorldCollisions.ResolvePosition(0.0f, 63.0f);
+        Assert.Equal(0.0f, mpX, 2);
+        Assert.Equal(63.0f, mpZ, 2);
+        Assert.Equal("ferry", MortalRules.FindNearestSite(mpX, mpZ)?.Id);
+
+        var (fpX, fpZ) = WorldCollisions.ResolvePosition(-15.5f, 62.5f);
+        Assert.Equal(-15.5f, fpX, 2);
+        Assert.Equal(62.5f, fpZ, 2);
+        Assert.Equal("river_fishing", MortalRules.FindNearestSite(fpX, fpZ)?.Id);
+
+        // Walking past end of main pier into deep water must be stopped before falling off
+        var (_, pierEndZ) = WorldCollisions.ResolvePosition(0.0f, 67.5f);
+        Assert.True(pierEndZ <= 65.7f, $"Expected main pier end to block water fall, got Z={pierEndZ}");
+
+        // New south road & dock structures must block player footprints
+        foreach (var (bx, bz) in new[]
+        {
+            (4.6f, 42.6f), (-16.2f, 49.0f), (-9.2f, 53.8f), (-24.8f, 55.6f), (15.8f, 50.0f),
+        })
+        {
+            var (rx, rz) = WorldCollisions.ResolvePosition(bx, bz);
+            var pushed = MathF.Sqrt((rx - bx) * (rx - bx) + (rz - bz) * (rz - bz));
+            Assert.True(pushed > 0.7f, $"South dock structure at ({bx}, {bz}) should block players, pushed={pushed}");
+        }
+
+        // Smart camera occlusion must detect standing behind Qingxi Post Station (-16.2, 49.0)
+        var baseYaw = MathF.Atan2(8f, 21f);
+        Assert.True(WorldCollisions.IsCameraOccluded(-17.2f, 45.8f, baseYaw));
+        var (clearYaw, extraH, found) = WorldCollisions.FindBestClearCameraYaw(-17.2f, 45.8f, baseYaw);
+        Assert.True(found);
+        Assert.False(WorldCollisions.IsCameraOccluded(-17.2f, 45.8f, clearYaw, extraH));
+
+        // End-to-end gameplay: post cargo -> ferry delivery, river fishing, pavilion gaze, cross-realm drop trade
+        var world = new WorldSimulation();
+        var player = world.AddPlayer("江舟");
+        player.Hp = 30;
+        var startCoins = player.Mortal.Coins;
+
+        // Post station rest & take cargo
+        world.HandleMortalAction(player.Id, "post", "rest");
+        Assert.Equal(player.MaxHp, player.Hp);
+        var (c1, _) = world.HandleMortalAction(player.Id, "post", "take-cargo");
+        Assert.True(c1!.HasDockCargo);
+
+        // Deliver cargo at Qingxi Ferry Dock -> +14 coins & completes "ferry"
+        var (c2, _) = world.HandleMortalAction(player.Id, "ferry", "deliver-cargo");
+        Assert.False(c2!.HasDockCargo);
+        Assert.Equal(startCoins + 14, c2.Coins);
+        Assert.Contains("ferry", c2.CompletedTasks);
+
+        // River fishing at west fishing pier -> cast -> wait -> reel (+2 fish & completes "river_fishing")
+        var (rf1, _) = world.HandleMortalAction(player.Id, "river_fishing", "cast");
+        Assert.True(rf1!.RiverLineInWater);
+        for (int i = 0; i < 100; i++) world.Step(0.05f);
+        var (rf2, _) = world.HandleMortalAction(player.Id, "river_fishing", "reel");
+        Assert.False(rf2!.RiverLineInWater);
+        Assert.Equal(2, rf2.Fish);
+        Assert.Contains("river_fishing", rf2.CompletedTasks);
+
+        // Export fish at ferry dock (+10 coins)
+        var coinsBeforeExport = rf2.Coins;
+        var (exp, _) = world.HandleMortalAction(player.Id, "ferry", "export-fish");
+        Assert.Equal(1, exp!.Fish);
+        Assert.Equal(coinsBeforeExport + 10, exp.Coins);
+
+        // Cross-realm merchant trade: sell wilds beast drop for +25 coins
+        player.BeastDrops["寒霜鹿角"] = 2;
+        var coinsBeforeTrade = player.Mortal.Coins;
+        var (tr, _) = world.HandleMortalAction(player.Id, "ferry", "trade-drop");
+        Assert.Equal(coinsBeforeTrade + 25, tr!.Coins);
+        Assert.Equal(1, player.BeastDrops["寒霜鹿角"]);
+
+        // Ten-Li Pavilion gaze restores HP & returns lore
+        player.Hp = 40;
+        var (pav, _) = world.HandleMortalAction(player.Id, "pavilion", "gaze");
+        Assert.Equal(player.MaxHp, player.Hp);
+        Assert.NotEmpty(pav!.Message);
+
+        // New residents chat
+        var (rChat, _) = world.HandleMortalAction(player.Id, "resident_boatman", "chat");
+        Assert.Contains("沈船老大", rChat!.Message);
+    }
 }

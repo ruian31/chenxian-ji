@@ -14,9 +14,10 @@ public sealed class MortalPanel
     private readonly Label _titleLabel;
     private readonly Label _statsLabel;
     private readonly Label _descLabel;
-    private readonly HBoxContainer _actionsRow;
+    private readonly HFlowContainer _actionsRow;
     private readonly Label _tasksLabel;
     private readonly Label _feedbackLabel;
+    private int _latestBeastDropCount;
 
     public MortalPanel(SystemFont font, Action<string, string> onAction)
     {
@@ -25,10 +26,10 @@ public sealed class MortalPanel
 
         Root = new PanelContainer { Visible = false };
         Root.SetAnchorsPreset(Control.LayoutPreset.CenterRight);
-        Root.OffsetLeft = -470;
+        Root.OffsetLeft = -490;
         Root.OffsetRight = -22;
-        Root.OffsetTop = -280;
-        Root.OffsetBottom = 280;
+        Root.OffsetTop = -315;
+        Root.OffsetBottom = 315;
 
         var style = new StyleBoxFlat
         {
@@ -73,8 +74,9 @@ public sealed class MortalPanel
         _descLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(_descLabel);
 
-        _actionsRow = new HBoxContainer();
-        _actionsRow.AddThemeConstantOverride("separation", 8);
+        _actionsRow = new HFlowContainer();
+        _actionsRow.AddThemeConstantOverride("h_separation", 8);
+        _actionsRow.AddThemeConstantOverride("v_separation", 8);
         box.AddChild(_actionsRow);
 
         _feedbackLabel = MakeLabel("", 13, new Color(0.68f, 0.94f, 0.84f));
@@ -88,11 +90,12 @@ public sealed class MortalPanel
         box.AddChild(_tasksLabel);
     }
 
-    public void Open(string siteId, MortalStateView state)
+    public void Open(string siteId, MortalStateView state, int beastDropCount = 0)
     {
         ActiveSiteId = siteId;
+        _latestBeastDropCount = beastDropCount;
         Root.Visible = true;
-        Refresh(state);
+        Refresh(state, beastDropCount);
     }
 
     public void Close()
@@ -101,8 +104,9 @@ public sealed class MortalPanel
         Root.Visible = false;
     }
 
-    public void Refresh(MortalStateView state)
+    public void Refresh(MortalStateView state, int? beastDropCount = null)
     {
+        if (beastDropCount is not null) _latestBeastDropCount = beastDropCount.Value;
         if (!Root.Visible || string.IsNullOrEmpty(ActiveSiteId)) return;
 
         var insightText = state.HasInsight ? $"  |  {state.SpiritRoot}·{state.MortalTalent}" : "";
@@ -231,6 +235,44 @@ public sealed class MortalPanel
                         : $"今日签文：{state.FortuneSign}\n古树红绸轻拂，可再上香祈福或诚心叩拜。";
                     AddActionButton("上香求签 (-2铜钱)", "pray", state.Coins >= 2);
                     AddActionButton("诚心叩拜 (免费求签)", "bow", true);
+                    break;
+
+                case "post":
+                    _titleLabel.Text = "青溪驿站 · 古道官驿";
+                    _descLabel.Text = state.HasDockCargo
+                        ? "驿站加封货箱已在你手中！请沿青石古道南行至「青溪渡口」木栈桥装船，领 14 铜钱脚钱。"
+                        : "出了『凡居古坊』牌坊便是官道驿站。可接一单发往南岸「青溪渡口」的货箱，或在廊下饮茶歇脚。";
+                    AddActionButton("领渡口货箱", "take-cargo", !state.HasDockCargo);
+                    AddActionButton("驿馆歇脚 (满血)", "rest", true);
+                    break;
+
+                case "pavilion":
+                    _titleLabel.Text = "十里长亭 · 临江望远";
+                    _descLabel.Text = "四柱飞檐小亭临江而立，青石圆桌上尚有余温。凭栏吹风看乌篷帆影，读一段古道碑记与旧诗。";
+                    AddActionButton("凭栏读古道风物 (满血)", "gaze", true);
+                    break;
+
+                case "ferry":
+                    _titleLabel.Text = "青溪渡口 · 商船栈桥";
+                    _descLabel.Text = state.HasDockCargo
+                        ? "青篷大商船正待启航！快把手中驿站货箱装船领 14 铜钱；也可高价批售稻谷鲜鱼或妖兽材料。"
+                        : $"商船往来青州，收稻谷（9钱）与鲜鱼（10钱）皆高于坊内集市；奇货行商另以 25 铜钱收购幽翠灵林妖兽材料（当前 {_latestBeastDropCount} 件）。";
+                    if (state.HasDockCargo)
+                        AddActionButton("货箱装船 (+14铜钱)", "deliver-cargo", true);
+                    AddActionButton("批售稻谷 (+9铜钱)", "export-rice", state.Rice > 0);
+                    AddActionButton("批售鲜鱼 (+10铜钱)", "export-fish", state.Fish > 0);
+                    AddActionButton($"售妖兽材料 (+25铜钱 · 存{_latestBeastDropCount})", "trade-drop", _latestBeastDropCount > 0);
+                    break;
+
+                case "river_fishing":
+                    _titleLabel.Text = "江湾钓栈 · 深水垂钓";
+                    _descLabel.Text = !state.RiverLineInWater
+                        ? "临水木栈深入青溪江湾，水深鱼肥，一竿可收鲜鱼 ×2，偶遇青溪灵鲤另赏 6 铜钱。"
+                        : state.RiverBiteRemainingSec > 0
+                            ? $"江面浮漂随波起伏，约 {state.RiverBiteRemainingSec} 秒后大鱼咬钩……"
+                            : "浮漂猛然沉水！大鱼咬钩了，快提竿收线！";
+                    AddActionButton("深水抛竿", "cast", !state.RiverLineInWater && state.Fish < 98);
+                    AddActionButton("提竿收线 (+2鲜鱼)", "reel", state.RiverLineInWater && state.RiverBiteRemainingSec == 0);
                     break;
 
                 case "mirror":

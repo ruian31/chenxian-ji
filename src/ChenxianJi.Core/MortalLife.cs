@@ -39,8 +39,10 @@ public sealed class MortalState
     public bool Planted { get; set; }
     public double RipeAtSec { get; set; }
     public double BiteAtSec { get; set; }
+    public double RiverBiteAtSec { get; set; }
     public bool WorkshopPrepared { get; set; }
     public bool HasParcel { get; set; }
+    public bool HasDockCargo { get; set; }
     public bool ForgeHeated { get; set; }
     public string FortuneSign { get; set; } = "";
     public List<string> CompletedTasks { get; set; } = [];
@@ -49,6 +51,7 @@ public sealed class MortalState
     public string MortalTalent { get; set; } = "";
     public int ChatCursor { get; set; }
     public int RumorCursor { get; set; }
+    public int PavilionLoreCursor { get; set; }
 
     public PlotStage GetPlotStage(double nowSec)
     {
@@ -63,6 +66,8 @@ public sealed class MortalState
         var ripeRem = stage == PlotStage.Growing ? Math.Max(0, (int)Math.Ceiling(RipeAtSec - nowSec)) : 0;
         var lineInWater = BiteAtSec > 0;
         var biteRem = lineInWater ? Math.Max(0, (int)Math.Ceiling(BiteAtSec - nowSec)) : 0;
+        var riverLineInWater = RiverBiteAtSec > 0;
+        var riverBiteRem = riverLineInWater ? Math.Max(0, (int)Math.Ceiling(RiverBiteAtSec - nowSec)) : 0;
         return new MortalStateView
         {
             Coins = Coins,
@@ -73,8 +78,11 @@ public sealed class MortalState
             RipeRemainingSec = ripeRem,
             LineInWater = lineInWater,
             BiteRemainingSec = biteRem,
+            RiverLineInWater = riverLineInWater,
+            RiverBiteRemainingSec = riverBiteRem,
             WorkshopPrepared = WorkshopPrepared,
             HasParcel = HasParcel,
+            HasDockCargo = HasDockCargo,
             ForgeHeated = ForgeHeated,
             FortuneSign = FortuneSign,
             CompletedTasks = [.. CompletedTasks],
@@ -96,8 +104,11 @@ public sealed class MortalStateView
     public int RipeRemainingSec { get; set; }
     public bool LineInWater { get; set; }
     public int BiteRemainingSec { get; set; }
+    public bool RiverLineInWater { get; set; }
+    public int RiverBiteRemainingSec { get; set; }
     public bool WorkshopPrepared { get; set; }
     public bool HasParcel { get; set; }
+    public bool HasDockCargo { get; set; }
     public bool ForgeHeated { get; set; }
     public string FortuneSign { get; set; } = "";
     public List<string> CompletedTasks { get; set; } = [];
@@ -125,6 +136,8 @@ public static class MortalRules
         new("smithy", "打一把好铁器", "在东街打铁铺鼓风添炭，再锻打成器。"),
         new("apothecary", "理一帖百草药", "在回春药铺帮分草药或抓药煎汤。"),
         new("mill", "推一盘新稻米", "在村中石磨晒谷场碾米或翻晒稻谷。"),
+        new("ferry", "走一趟渡口货运", "在牌坊外青溪驿站领货箱，送至南岸青溪渡口装船。"),
+        new("river_fishing", "江湾钓得肥鱼", "在青溪渡口西侧江湾钓栈抛竿垂钓深水大鱼。"),
     ];
 
     public static readonly IReadOnlyList<MortalSiteDef> Sites =
@@ -143,6 +156,11 @@ public static class MortalRules
         new("well", "辘轳古井", "摇辘轳汲山泉清冽井水", -3.8f, 26.8f, 3.0f),
         new("mill", "石磨晒谷场", "推磨碾米 · 翻晒竹匾稻谷", 6.4f, 27.8f, 3.8f),
         new("shrine", "土地祠", "焚香祈福 · 求古坊签文", -11.8f, 34.4f, 3.4f),
+        // South ancient road & Qingxi ferry dock sites (牌坊外 · 青溪渡口与驿道)
+        new("post", "青溪驿站", "领渡口货箱 · 驿馆歇脚", -16.2f, 49.0f, 4.6f),
+        new("pavilion", "十里长亭", "临江远眺 · 读古道风物", -24.8f, 55.6f, 3.8f),
+        new("ferry", "青溪渡口", "货箱装船 · 批售农鱼 · 奇货贸易", 0.0f, 62.6f, 4.8f),
+        new("river_fishing", "江湾钓栈", "深水抛竿 · 钓江湾肥鱼", -15.5f, 62.2f, 4.2f),
     ];
 
     public static readonly IReadOnlyList<ResidentDef> Residents =
@@ -200,8 +218,29 @@ public static class MortalRules
             "resident_storyteller", "白先生", "古树下说书人", -6.4f, 36.2f, 0x485B76u,
             [
                 "听我一句闲谈：这棵老银杏少说也有三百年，凡坊百姓过年过节都来挂条红绸祈安。",
-                "往南穿过『凡居古坊』牌坊，便是绵延百里的凡尘古道；往北过青石桥，才入尘仙山门。",
+                "往南穿过『凡居古坊』牌坊，便是青溪驿道与大渡口；往北过青石桥，才入尘仙山门。",
                 "听说北边幽翠灵林里蛰伏着十七种奇异妖兽，用冰火雷相克之法破势，最见奇效！",
+            ]),
+        new(
+            "resident_postmaster", "陆驿丞", "青溪驿站主事", -11.8f, 50.8f, 0x4F5B6Au,
+            [
+                "出了『凡居古坊』牌坊便是官道驿站，往来青州的文书、粮袋与铁器都在此转运。",
+                "若得空闲，不妨替驿站扛一箱急件送到正南「青溪渡口」装船，脚钱厚实着呢！",
+                "西头江边那座十里长亭最适合听风看船，不少远行书生都在亭里留过墨宝。",
+            ]),
+        new(
+            "resident_boatman", "沈船老大", "青溪渡口船主", 11.4f, 52.6f, 0x5B6E68u,
+            [
+                "青溪水脉直通南边大江，咱这艘青篷大商船日日载着古坊的新米、青梅酒顺流而下。",
+                "渡口收稻谷与鲜鱼比坊里集市还高出一两文钱，毕竟省了挑夫转手的功夫！",
+                "西侧临水小栈水深鱼肥，拿钓竿坐那儿，常能钓上肥硕大鱼甚至青溪灵鲤。",
+            ]),
+        new(
+            "resident_trader", "顾青舟", "南来奇货行商", 4.8f, 58.6f, 0x7A5442u,
+            [
+                "在下走南闯北，专收山野奇珍。听闻北边幽翠灵林妖兽出没，若得妖兽材料，渡口高价收购！",
+                "莫小瞧这小小的凡居古坊，水陆交汇、背靠仙山，比十里外的县城还要安宁富庶。",
+                "风顺水清，等这批货箱齐备，明天卯时咱就解缆起航！",
             ]),
     ];
 
@@ -216,7 +255,17 @@ public static class MortalRules
         ["smithy"] = "百炼沉心",
         ["apothecary"] = "识草辨药",
         ["mill"] = "勤勉踏实",
+        ["ferry"] = "通达四方",
+        ["river_fishing"] = "观澜知时",
     };
+
+    private static readonly string[] PavilionLoreLines =
+    [
+        "【古道碑记】牌坊外青石古道南接青溪大渡，北望尘仙雪崖，百年来车马帆影不绝。",
+        "【长亭旧诗】「青溪一曲映孤帆，十里长亭柳色闲。莫道凡尘无妙境，半盏粗茶看远山。」",
+        "【水乡风物】每逢秋汛，青溪深水常有赤尾灵鲤跃出水面，老渔翁说那是山门灵气顺溪流下的缘故。",
+        "【驿路见闻】南来北往的货船常在渡口歇泊一夜，船头红灯倒映水面，与古坊灯火遥相呼应。",
+    ];
 
     private static readonly string[] TavernRumors =
     [
@@ -477,6 +526,68 @@ public static class MortalRules
             case ("shrine", "bow"):
                 state.FortuneSign = ShrineFortunes[rng.Next(ShrineFortunes.Length)];
                 return (true, $"你在土地祠前诚心一拜，古树红绸轻拂，得签文：{state.FortuneSign}", false);
+
+            case ("post", "take-cargo"):
+                if (state.HasDockCargo)
+                    return (false, "渡口货箱已经在你手中，快送往正南「青溪渡口」木栈桥装船吧。", false);
+                state.HasDockCargo = true;
+                return (true, "已从青溪驿站领取加封货箱，请沿青石古道送往正南「青溪渡口」装船！", false);
+
+            case ("post", "rest"):
+                return (true, "在驿站廊下歇脚饮了一碗粗茶，掸去一路风尘，气血已回满。", true);
+
+            case ("ferry", "deliver-cargo"):
+                if (!state.HasDockCargo)
+                    return (false, "手中暂无驿站货箱，请先往西北「青溪驿站」领取货单。", false);
+                state.HasDockCargo = false;
+                state.Coins += 14;
+                Complete("ferry");
+                return (true, "货箱稳稳装上青篷大商船！沈船老大爽快付你脚钱 14 铜钱。", false);
+
+            case ("ferry", "export-rice"):
+                if (state.Rice <= 0)
+                    return (false, "手上没有可装船批售的稻谷。", false);
+                state.Rice--;
+                state.Coins += 9;
+                Complete("market");
+                return (true, "青溪渡口高价收走稻谷 ×1 装船外销，实得 9 铜钱！", false);
+
+            case ("ferry", "export-fish"):
+                if (state.Fish <= 0)
+                    return (false, "手上没有可装船批售的鲜鱼。", false);
+                state.Fish--;
+                state.Coins += 10;
+                Complete("market");
+                return (true, "青溪渡口水路收走鲜鱼 ×1，实得 10 铜钱！", false);
+
+            case ("river_fishing", "cast"):
+                if (state.RiverBiteAtSec > 0)
+                    return (false, "江湾鱼线已经在深水里了，耐心留意浮漂动静。", false);
+                if (state.Fish >= 98)
+                    return (false, "鱼篓快满了，先去渡口或集市卖掉一些鲜鱼。", false);
+                state.RiverBiteAtSec = nowSec + FishBiteSeconds;
+                return (true, "已在江湾钓栈抛竿入深水，水面波光潋滟……", false);
+
+            case ("river_fishing", "reel"):
+                if (state.RiverBiteAtSec <= 0)
+                    return (false, "请先在江湾钓栈抛竿。", false);
+                if (nowSec < state.RiverBiteAtSec)
+                    return (false, "水下大鱼还在试饵，再稳住心神等片刻。", false);
+                state.RiverBiteAtSec = 0;
+                state.Fish = Math.Min(99, state.Fish + 2);
+                Complete("river_fishing");
+                var bonusKoi = rng.Next(3) == 0;
+                if (bonusKoi)
+                {
+                    state.Coins += 6;
+                    return (true, "大鱼上钩！钓起肥鱼 ×2，竟还带出一尾青溪灵鲤，赏 6 铜钱！", false);
+                }
+                return (true, "江湾水深鱼肥，收线喜得鲜鱼 ×2！可就近在青溪渡口高价出售。", false);
+
+            case ("pavilion", "gaze"):
+                var lore = PavilionLoreLines[state.PavilionLoreCursor % PavilionLoreLines.Length];
+                state.PavilionLoreCursor++;
+                return (true, $"{lore}（江风拂面，心神舒畅，气血回满。）", true);
 
             default:
                 return (false, "此处无法进行这项事务。", false);

@@ -65,6 +65,24 @@ public static class WorldCollisions
 
         // Southwest Earth God Shrine (土地祠)
         new(-11.8f, 34.4f, 1.32f, 1.25f),   // 土地祠
+
+        // South Ancient Road & Qingxi Ferry Dock (牌坊外 · 青溪渡口与驿道)
+        new(4.6f, 42.6f, 0.78f, 0.56f),     // 古道里程石碑
+        new(-16.2f, 49.0f, 3.35f, 2.55f),   // 青溪驿站
+        new(-9.2f, 53.8f, 1.75f, 0.95f),    // 古风青篷马车
+        new(-24.8f, 55.6f, 2.05f, 2.05f),   // 十里长亭
+        new(15.8f, 50.0f, 3.15f, 2.25f),    // 渡口货栈
+        new(22.2f, 54.4f, 1.15f, 0.72f),    // 渡口运货独轮车
+        new(26.4f, 51.2f, 1.15f, 0.72f),    // 东岸货车
+
+        // Southern Qingxi Riverbay water boundary (Z >= 60.2), open ONLY along:
+        //  - West Fishing Pier: X in [-17.0, -14.0], Z up to 64.4
+        //  - Main Ferry Pier:   X in [-2.0, 2.0],   Z up to 66.0
+        new(-28.0f, 68.1f, 11.0f, 7.9f),    // 极西江湾水面
+        new(-15.5f, 70.2f, 1.5f, 5.8f),     // 江湾钓栈尽头水面
+        new(-8.0f, 68.1f, 6.0f, 7.9f),      // 钓栈与主码头之间水面
+        new(0.0f, 71.0f, 2.0f, 5.0f),       // 主木栈码头尽头水面
+        new(20.5f, 68.1f, 18.5f, 7.9f),     // 东侧江湾与商船停泊水面
     ];
 
     public static readonly IReadOnlyList<CircleCollider2D> Circles =
@@ -83,7 +101,7 @@ public static class WorldCollisions
         new(-24.6f, 36.2f, 0.76f), new(12.8f, 28.4f, 0.72f),
         new(-19.8f, 12.9f, 0.42f),
 
-        // Residents (8 ancient villagers)
+        // Residents (11 ancient villagers: 8 in village + 3 along south road & dock)
         new(7.8f, 8.4f, 0.42f),     // 钱掌柜
         new(9.2f, 19.6f, 0.42f),    // 柳婶
         new(-5.8f, 11.4f, 0.42f),   // 老周
@@ -92,18 +110,25 @@ public static class WorldCollisions
         new(19.0f, 34.4f, 0.42f),   // 杜三娘
         new(-21.4f, 26.8f, 0.42f),  // 林阿婆
         new(-6.4f, 36.2f, 0.42f),   // 白先生
+        new(-11.8f, 50.8f, 0.42f),  // 陆驿丞
+        new(11.4f, 52.6f, 0.42f),   // 沈船老大
+        new(4.8f, 58.6f, 0.42f),    // 顾青舟
 
         // North snow pines
         new(-18.5f, -13.5f, 0.55f), new(-14.5f, -17.5f, 0.55f), new(-8.5f, -18.5f, 0.55f),
         new(8.5f, -18.5f, 0.55f), new(15.5f, -14.5f, 0.55f), new(19.0f, -10.5f, 0.55f),
         new(-18.2f, -1.8f, 0.55f), new(18.2f, -1.8f, 0.55f),
 
-        // South & perimeter ancient scholar pines
+        // South & perimeter ancient scholar pines (flanking ancient village + south road & riverbanks)
         new(-32.5f, 8.2f, 0.58f), new(-33.2f, 18.5f, 0.58f), new(-33.0f, 36.2f, 0.58f),
-        new(-25.5f, 40.5f, 0.58f), new(-14.5f, 41.2f, 0.58f), new(-7.5f, 41.8f, 0.58f),
-        new(8.0f, 41.8f, 0.58f), new(16.2f, 40.8f, 0.58f), new(26.5f, 39.8f, 0.58f),
+        new(-25.5f, 40.5f, 0.58f), new(-14.5f, 41.2f, 0.58f),
+        new(16.2f, 40.8f, 0.58f), new(26.5f, 39.8f, 0.58f),
         new(32.5f, 33.5f, 0.58f), new(33.2f, 19.2f, 0.58f), new(31.8f, 9.5f, 0.58f),
         new(14.2f, 34.5f, 0.55f), new(-16.2f, 18.8f, 0.55f),
+        // South ancient road & Qingxi riverbay pines
+        new(-31.8f, 47.5f, 0.58f), new(-32.6f, 56.8f, 0.58f), new(-8.2f, 44.6f, 0.56f),
+        new(8.6f, 44.8f, 0.56f), new(28.5f, 46.2f, 0.58f), new(32.2f, 56.2f, 0.58f),
+        new(21.6f, 58.2f, 0.55f), new(-20.2f, 57.6f, 0.55f),
     ];
 
     // 幽翠灵林 obstacles matching xuejin-wendao/src/regions/wilds-world.js
@@ -156,6 +181,12 @@ public static class WorldCollisions
         new(-11.8f, 20.4f, 2.05f, 2.05f, 4.6f),  // 观荷六角亭
         new(-11.8f, 34.4f, 1.35f, 1.25f, 2.8f),  // 土地祠
         new(-8.0f, 33.4f, 2.40f, 2.40f, 5.2f),   // 红绸祈愿古树
+
+        // South Ancient Road & Qingxi Ferry Dock Occluders
+        new(-16.2f, 49.0f, 3.50f, 2.75f, 5.0f),  // 青溪驿站
+        new(-24.8f, 55.6f, 2.35f, 2.35f, 5.1f),  // 十里长亭
+        new(15.8f, 50.0f, 3.30f, 2.40f, 4.7f),   // 渡口货栈
+        new(-9.2f, 53.8f, 1.85f, 1.05f, 2.4f),   // 古风青篷马车
     ];
 
     public const float DefaultCamHorizontalDist = 22.4722f; // sqrt(8^2 + 21^2)

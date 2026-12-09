@@ -298,6 +298,26 @@ public sealed class WorldSimulation
         if (!_actors.TryGetValue(actorId, out var actor))
             return (null, "");
 
+        // Cross-realm merchant trade at Qingxi Ferry Dock: sell wilds beast drop for 25 coins!
+        if (siteId == "ferry" && action == "trade-drop")
+        {
+            var dropEntry = actor.BeastDrops.FirstOrDefault(kv => kv.Value > 0);
+            if (string.IsNullOrEmpty(dropEntry.Key))
+            {
+                const string emptyMsg = "行囊里暂无妖兽掉落材料，可去北侧「幽翠灵林」狩猎后再来青溪渡口卖与奇货行商。";
+                return (actor.Mortal.ToView(_nowSec, emptyMsg), emptyMsg);
+            }
+
+            actor.BeastDrops[dropEntry.Key] = dropEntry.Value - 1;
+            if (actor.BeastDrops[dropEntry.Key] <= 0)
+                actor.BeastDrops.Remove(dropEntry.Key);
+            actor.Mortal.Coins += 25;
+            actor.CombatStateDirty = true;
+            Emit(actor, ActionKind.Interact, ElementType.Thunder, actor.X, actor.Z, $"+25 铜钱 · 售{dropEntry.Key}");
+            var tradeMsg = $"南商顾青舟爱不释手地收下【{dropEntry.Key} ×1】，当场兑付 25 铜钱！";
+            return (actor.Mortal.ToView(_nowSec, tradeMsg), tradeMsg);
+        }
+
         var (ok, message, restoredHp) = MortalRules.Act(actor.Mortal, siteId, action, _nowSec, _rng);
         if (restoredHp)
         {
@@ -306,34 +326,41 @@ public sealed class WorldSimulation
         if (ok)
         {
             if (action is "harvest" or "deliver" or "deliver-parcel" or "sell" or "sell-fish" or "reel" or "read-root"
-                or "forge" or "sort-herbs" or "brew" or "drink-wine" or "grind" or "dry-grain" or "pray" or "bow" or "draw-water")
+                or "forge" or "sort-herbs" or "brew" or "drink-wine" or "grind" or "dry-grain" or "pray" or "bow" or "draw-water"
+                or "deliver-cargo" or "export-rice" or "export-fish" or "rest" or "gaze")
             {
-                var tag = action switch
+                var tag = (siteId, action) switch
                 {
-                    "harvest" => "+3 稻谷",
-                    "reel" => "+1 鲜鱼",
-                    "sell" => "+7 铜钱",
-                    "sell-fish" => "+8 铜钱",
-                    "deliver" => "+10 铜钱",
-                    "deliver-parcel" => "+9 铜钱",
-                    "forge" => "+11 铜钱 · 淬火成器",
-                    "sort-herbs" => "+7 铜钱 · 百草分明",
-                    "brew" => "回春汤 · 气血满盈",
-                    "drink-wine" => "青梅酒 · 气血满盈",
-                    "grind" => "+11 铜钱 · 新米飘香",
-                    "dry-grain" => "+5 铜钱 · 晒谷盈匾",
-                    "draw-water" => "山泉清冽 · 气血满盈",
-                    "pray" or "bow" => "古祠求签",
-                    "read-root" => $"{actor.Mortal.SpiritRoot} · {actor.Mortal.MortalTalent}",
+                    (_, "harvest") => "+3 稻谷",
+                    ("river_fishing", "reel") => "+2 江湾肥鱼",
+                    (_, "reel") => "+1 鲜鱼",
+                    (_, "sell") => "+7 铜钱",
+                    (_, "sell-fish") => "+8 铜钱",
+                    (_, "deliver") => "+10 铜钱",
+                    (_, "deliver-parcel") => "+9 铜钱",
+                    (_, "deliver-cargo") => "+14 铜钱 · 渡口装船",
+                    (_, "export-rice") => "+9 铜钱 · 渡口外销",
+                    (_, "export-fish") => "+10 铜钱 · 渡口鲜鱼",
+                    (_, "rest") => "驿站歇脚 · 气血满盈",
+                    (_, "gaze") => "长亭望江 · 气血满盈",
+                    (_, "forge") => "+11 铜钱 · 淬火成器",
+                    (_, "sort-herbs") => "+7 铜钱 · 百草分明",
+                    (_, "brew") => "回春汤 · 气血满盈",
+                    (_, "drink-wine") => "青梅酒 · 气血满盈",
+                    (_, "grind") => "+11 铜钱 · 新米飘香",
+                    (_, "dry-grain") => "+5 铜钱 · 晒谷盈匾",
+                    (_, "draw-water") => "山泉清冽 · 气血满盈",
+                    (_, "pray" or "bow") => "古祠求签",
+                    (_, "read-root") => $"{actor.Mortal.SpiritRoot} · {actor.Mortal.MortalTalent}",
                     _ => "",
                 };
                 if (!string.IsNullOrEmpty(tag))
                 {
                     var el = action switch
                     {
-                        "read-root" => ElementType.Frost,
+                        "read-root" or "gaze" => ElementType.Frost,
                         "forge" => ElementType.Fire,
-                        "pray" or "bow" => ElementType.Thunder,
+                        "pray" or "bow" or "deliver-cargo" => ElementType.Thunder,
                         _ => ElementType.None,
                     };
                     Emit(actor, ActionKind.Interact, el, actor.X, actor.Z, tag);

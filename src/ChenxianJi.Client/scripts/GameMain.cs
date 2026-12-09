@@ -126,12 +126,13 @@ public sealed partial class GameMain : Node3D
 
         _net.MortalStateUpdated += state =>
         {
-            _mortalPanel.Refresh(state);
+            _mortalPanel.Refresh(state, _net.LatestCombat.BeastDrops.Values.Sum());
             UpdateMortalWorldVisuals(state);
         };
         _net.CombatStateUpdated += state =>
         {
             if (_codexPanel.Visible) _codexPanel.Refresh(state);
+            if (_mortalPanel.Visible) _mortalPanel.Refresh(_net.LatestMortal, state.BeastDrops.Values.Sum());
             RefreshSkillBar(state);
         };
 
@@ -283,7 +284,7 @@ public sealed partial class GameMain : Node3D
             else
             {
                 _codexPanel.Close();
-                _mortalPanel.Open(_nearbySiteId, _net.LatestMortal);
+                _mortalPanel.Open(_nearbySiteId, _net.LatestMortal, _net.LatestCombat.BeastDrops.Values.Sum());
                 if (_nearbySiteId.StartsWith("resident_"))
                 {
                     _net.SendMortalAction(_nearbySiteId, "chat");
@@ -449,6 +450,24 @@ public sealed partial class GameMain : Node3D
             var rack = _sanctuary.SwayingClothRacks[i];
             rack.Rotation = new Vector3(0f, rack.Rotation.Y, MathF.Sin(_animTime * 1.6f + i * 1.4f) * 0.028f);
         }
+
+        // Qingxi Riverbay floating boats gently bobbing & rocking on water waves
+        for (int i = 0; i < _sanctuary.FloatingBoats.Count; i++)
+        {
+            var (boat, baseY, phase) = _sanctuary.FloatingBoats[i];
+            var bob = MathF.Sin(_animTime * 1.35f + phase) * 0.055f;
+            var roll = MathF.Sin(_animTime * 1.05f + phase + 0.7f) * 0.024f;
+            var pitch = MathF.Cos(_animTime * 0.85f + phase) * 0.015f;
+            boat.Position = new Vector3(boat.Position.X, baseY + bob, boat.Position.Z);
+            boat.Rotation = new Vector3(pitch, boat.Rotation.Y, roll);
+        }
+
+        if (_sanctuary.RiverFishingFloat.Visible)
+        {
+            _sanctuary.RiverFishingFloat.Position = _sanctuary.RiverFloatRestPos + new Vector3(0f, MathF.Sin(_animTime * 3.2f) * 0.045f, 0f);
+            var phase = (_animTime * 0.52f) % 1f;
+            _sanctuary.RiverFishingRipple.Scale = Vector3.One * (0.55f + phase * 1.55f);
+        }
     }
 
     private void UpdateMortalWorldVisuals(MortalStateView state)
@@ -457,6 +476,8 @@ public sealed partial class GameMain : Node3D
         _sanctuary.RiceMature.Visible = state.Plot == PlotStage.Ripe;
         _sanctuary.FishingFloat.Visible = state.LineInWater;
         _sanctuary.FishingRipple.Visible = state.LineInWater;
+        _sanctuary.RiverFishingFloat.Visible = state.RiverLineInWater;
+        _sanctuary.RiverFishingRipple.Visible = state.RiverLineInWater;
     }
 
     private void UpdateMouseAim()
