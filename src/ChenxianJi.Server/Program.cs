@@ -27,16 +27,20 @@ public static class Program
             peer.Send(WirePacket.Encode(WirePacket.TypeMortalState, view), DeliveryMethod.ReliableOrdered);
         }
 
-        static void SendSnapshotSafe(NetManager net, byte[] payload)
+        void SendCombatState(NetPeer peer, int actorId)
         {
-            foreach (var peer in net.ConnectedPeerList)
-            {
-                var maxUnreliable = peer.GetMaxSinglePacketSize(DeliveryMethod.Unreliable);
-                var method = payload.Length <= maxUnreliable
-                    ? DeliveryMethod.Unreliable
-                    : DeliveryMethod.ReliableOrdered;
-                peer.Send(payload, method);
-            }
+            var state = world.GetCombatState(actorId);
+            if (state is null) return;
+            peer.Send(WirePacket.Encode(WirePacket.TypeCombatState, state), DeliveryMethod.ReliableOrdered);
+        }
+
+        static void SendPeerSnapshotSafe(NetPeer peer, byte[] payload)
+        {
+            var maxUnreliable = peer.GetMaxSinglePacketSize(DeliveryMethod.Unreliable);
+            var method = payload.Length <= maxUnreliable
+                ? DeliveryMethod.Unreliable
+                : DeliveryMethod.ReliableOrdered;
+            peer.Send(payload, method);
         }
 
         listener.ConnectionRequestEvent += request => request.AcceptIfKey("chenxian-ji-v1");
@@ -62,14 +66,17 @@ public static class Program
                     peerToActor[peer.Id] = actorId;
                     Console.WriteLine($"[入世] {actor.Name} (ActorId={actorId}) 进入尘仙山门");
                 }
+                var actorState = world.GetActor(actorId);
+                var zoneName = CombatRules.ZoneDisplayName(actorState?.Zone ?? ZoneId.Sanctuary);
                 var welcome = WirePacket.Encode(WirePacket.TypeWelcome, new ServerWelcomeMessage
                 {
                     PlayerId = actorId,
-                    ZoneName = "尘仙山门 · 凡居坊与问剑台",
+                    ZoneName = zoneName,
                 });
                 peer.Send(welcome, DeliveryMethod.ReliableOrdered);
                 peer.Send(WirePacket.Encode(WirePacket.TypeNotice, new ServerNoticeMessage { Text = world.CurrentNotice }), DeliveryMethod.ReliableOrdered);
                 SendMortalState(peer, actorId);
+                SendCombatState(peer, actorId);
             }
             else if (type == WirePacket.TypeInput && peerToActor.TryGetValue(peer.Id, out var actorId))
             {
@@ -116,6 +123,7 @@ public static class Program
         Console.WriteLine("=========================================");
         Console.WriteLine("  《尘仙纪》本地联机权威服务端 已启动");
         Console.WriteLine($"  监听地址: 127.0.0.1:{port} (UDP 30Hz)");
+        Console.WriteLine("  已载入：尘仙山门 + 幽翠灵林（17 种妖兽）");
         Console.WriteLine("  按 Ctrl+C 退出");
         Console.WriteLine("=========================================");
 
@@ -130,6 +138,7 @@ public static class Program
         var sw = Stopwatch.StartNew();
         var nextTick = sw.Elapsed.TotalSeconds;
         var nextMortalRefresh = 0.0;
+        var nextCombatRefresh = 0.0;
 
         while (!cts.IsCancellationRequested)
         {
@@ -138,11 +147,36 @@ public static class Program
             if (now >= nextTick)
             {
                 nextTick = Math.Max(nextTick + tickDt, now);
-                var snapshot = world.Step(tickDt);
+                world.Step(tickDt);
                 if (server.ConnectedPeersCount > 0)
                 {
-                    var bytes = WirePacket.Encode(WirePacket.TypeSnapshot, snapshot);
-                    SendSnapshotSafe(server, bytes);
+                    // Encode snapshots lazily per occupied zone
+                    byte[]? sanctuaryBytes = null;
+                    byte[]? wildsBytes = null;
+
+                    foreach (var (peerId, actorId) in peerToActor)
+                    {
+                        if (!peerMap.TryGetValue(peerId, out var peer)) continue;
+                        var actor = world.GetActor(actorId);
+                        if (actor is null) continue;
+
+                        if (actor.Zone == ZoneId.Wilds)
+                        {
+                            wildsBytes ??= WirePacket.Encode(WirePacket.TypeSnapshot, world.BuildSnapshotForZone(ZoneId.Wilds));
+                            SendPeerSnapshotSafe(peer, wildsBytes);
+                        }
+                        else
+                        {
+                            sanctuaryBytes ??= WirePacket.Encode(WirePacket.TypeSnapshot, world.BuildSnapshotForZone(ZoneId.Sanctuary));
+                            SendPeerSnapshotSafe(peer, sanctuaryBytes);
+                        }
+
+                        if (actor.CombatStateDirty)
+                        {
+                            actor.CombatStateDirty = false;
+                            SendCombatState(peer, actorId);
+                        }
+                    }
 
                     var notice = world.ConsumePendingNotice();
                     if (notice is not null)
@@ -150,6 +184,21 @@ public static class Program
                         server.SendToAll(
                             WirePacket.Encode(WirePacket.TypeNotice, new ServerNoticeMessage { Text = notice }),
                             DeliveryMethod.ReliableOrdered);
+                    }
+
+                    // Sync live skill cooldowns at 5Hz so HUD countdowns feel smooth
+                    if (now >= nextCombatRefresh)
+                    {
+                        nextCombatRefresh = now + 0.2;
+                        foreach (var (peerId, actorId) in peerToActor)
+                        {
+                            if (!peerMap.TryGetValue(peerId, out var peer)) continue;
+                            var actor = world.GetActor(actorId);
+                            if (actor is not null && (actor.SpellCooldown > 0f || actor.BellCooldown > 0f || actor.DodgeCooldown > 0f || actor.UltimateCooldown > 0f || actor.CounterReadyTimer > 0f || actor.BurnTimer > 0f || actor.PoisonTimer > 0f || actor.WebbedTimer > 0f || actor.ChilledTimer > 0f))
+                            {
+                                SendCombatState(peer, actorId);
+                            }
+                        }
                     }
 
                     // Periodically sync growing crop / fishing bite countdowns to active players
