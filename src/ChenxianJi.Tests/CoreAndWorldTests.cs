@@ -114,4 +114,62 @@ public sealed class CoreAndWorldTests
         Assert.NotNull(site);
         Assert.Equal("fishing", site!.Value.Id);
     }
+
+    [Fact]
+    public void ExpandedAncientMortalQuarter_BoundsArchwayAndNewSitesWorkEndToEnd()
+    {
+        // Expanded south & east-west mortal quarter bounds
+        var (farX, farZ) = WorldCollisions.ResolvePosition(32.0f, 42.0f);
+        Assert.True(farX > 30f && farZ > 40f, $"Expanded mortal bounds should allow (32, 42), got ({farX}, {farZ})");
+
+        // River embankment still blocks across the newly expanded east/west banks
+        var (_, eastBankZ) = WorldCollisions.ResolvePosition(28.0f, 3.8f);
+        Assert.True(eastBankZ >= 4.1f, $"River must still block east bank at X=28, got Z={eastBankZ}");
+
+        // Southern Paifang archway (0, 38.6): center gate is open, side pillars block
+        var (gateX, gateZ) = WorldCollisions.ResolvePosition(0.0f, 38.6f);
+        Assert.Equal(0.0f, gateX, 2);
+        Assert.Equal(38.6f, gateZ, 2);
+        var (pillarX, pillarZ) = WorldCollisions.ResolvePosition(3.35f, 38.6f);
+        Assert.True(MathF.Abs(pillarX - 3.35f) > 0.2f || MathF.Abs(pillarZ - 38.6f) > 0.2f, "Paifang pillar should collide");
+
+        // Verify all new ancient mortal sites & gameplay actions work
+        var world = new WorldSimulation();
+        var player = world.AddPlayer("青砚");
+        player.Hp = 40;
+
+        // Smithy: stoke -> forge
+        var (s1, _) = world.HandleMortalAction(player.Id, "smithy", "stoke");
+        Assert.True(s1!.ForgeHeated);
+        var (s2, _) = world.HandleMortalAction(player.Id, "smithy", "forge");
+        Assert.False(s2!.ForgeHeated);
+        Assert.Contains("smithy", s2.CompletedTasks);
+
+        // Apothecary: sort-herbs & brew (restores HP)
+        var (a1, _) = world.HandleMortalAction(player.Id, "apothecary", "sort-herbs");
+        Assert.Contains("apothecary", a1!.CompletedTasks);
+        var (a2, _) = world.HandleMortalAction(player.Id, "apothecary", "brew");
+        Assert.Equal(player.MaxHp, player.Hp);
+
+        // Mill: dry-grain
+        var (m1, _) = world.HandleMortalAction(player.Id, "mill", "dry-grain");
+        Assert.Contains("mill", m1!.CompletedTasks);
+
+        // Well: draw-water restores HP
+        player.Hp = 35;
+        world.HandleMortalAction(player.Id, "well", "draw-water");
+        Assert.Equal(player.MaxHp, player.Hp);
+
+        // Tavern: rumor + wine
+        var (t1, _) = world.HandleMortalAction(player.Id, "tavern", "rumor");
+        Assert.NotEmpty(t1!.Message);
+
+        // Shrine: pray draws fortune sign
+        var (sh1, _) = world.HandleMortalAction(player.Id, "shrine", "pray");
+        Assert.NotEmpty(sh1!.FortuneSign);
+
+        // New residents chat
+        var (chat, _) = world.HandleMortalAction(player.Id, "resident_blacksmith", "chat");
+        Assert.Contains("陈铁山", chat!.Message);
+    }
 }
