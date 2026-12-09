@@ -20,10 +20,16 @@ public sealed partial class ActorVisual : Node3D
 
     // Beast-specific articulated joints & live telegraph
     private Node3D? _beastBody;
+    private Node3D? _beastNeck;
     private Node3D? _beastHead;
+    private Node3D? _beastJaw;
     private Node3D? _beastActL;
     private Node3D? _beastActR;
     private Node3D? _beastTail;
+    private Node3D? _beastLegFL;
+    private Node3D? _beastLegFR;
+    private Node3D? _beastLegBL;
+    private Node3D? _beastLegBR;
     private MeshInstance3D? _telegraphMesh;
     private StandardMaterial3D? _telegraphMat;
     private BeastDef? _beastDef;
@@ -148,10 +154,16 @@ public sealed partial class ActorVisual : Node3D
         _rigNode = rig;
         _modelRoot.AddChild(rig);
         _beastBody = rig.FindChild("Body", recursive: true, owned: false) as Node3D;
+        _beastNeck = rig.FindChild("Neck", recursive: true, owned: false) as Node3D;
         _beastHead = rig.FindChild("Head", recursive: true, owned: false) as Node3D;
+        _beastJaw = rig.FindChild("Jaw", recursive: true, owned: false) as Node3D;
         _beastActL = rig.FindChild("ActionL", recursive: true, owned: false) as Node3D;
         _beastActR = rig.FindChild("ActionR", recursive: true, owned: false) as Node3D;
         _beastTail = rig.FindChild("Tail", recursive: true, owned: false) as Node3D;
+        _beastLegFL = rig.FindChild("LegFL", recursive: true, owned: false) as Node3D;
+        _beastLegFR = rig.FindChild("LegFR", recursive: true, owned: false) as Node3D;
+        _beastLegBL = rig.FindChild("LegBL", recursive: true, owned: false) as Node3D;
+        _beastLegBR = rig.FindChild("LegBR", recursive: true, owned: false) as Node3D;
 
         // Ground attack telegraph matching BeastAreaShape (Lane / Circle / Sector)
         var teleColor = Color.FromHtml(def.ColorHex);
@@ -522,9 +534,10 @@ public sealed partial class ActorVisual : Node3D
     private void AnimateBeast(float dt, float moving, float nextYaw)
     {
         var isHover = _beastDef?.Id is "dragon" or "bat";
+        var gaitPhase = _idleTime * (4.2f + moving * 6.5f);
         var bob = isHover
-            ? MathF.Sin(_idleTime * 3.4f) * 0.14f
-            : MathF.Abs(MathF.Sin(_idleTime * (3.2f + moving * 6.5f))) * (0.04f + moving * 0.08f);
+            ? MathF.Sin(_idleTime * 2.8f) * 0.12f
+            : MathF.Abs(MathF.Sin(gaitPhase)) * (0.025f + moving * 0.065f);
 
         var pitch = 0f;
         var roll = 0f;
@@ -533,20 +546,19 @@ public sealed partial class ActorVisual : Node3D
 
         if (_stage == ActorStage.Windup)
         {
-            // Dramatic rear-up / crouch + pulse warning shake!
-            pitch = -0.26f * _stageProgress;
-            shakeX = MathF.Sin(_idleTime * 42f) * 0.055f * _stageProgress;
+            pitch = -0.22f * _stageProgress;
+            shakeX = MathF.Sin(_idleTime * 42f) * 0.045f * _stageProgress;
             bob += _stageProgress * (isHover ? 0.22f : 0.06f);
         }
         else if (_stage == ActorStage.Strike)
         {
-            pitch = 0.34f * (1f - _stageProgress);
-            forwardLunge = MathF.Sin(_stageProgress * MathF.PI) * 0.38f;
+            pitch = 0.28f * (1f - _stageProgress);
+            forwardLunge = MathF.Sin(_stageProgress * MathF.PI) * 0.36f;
         }
         else if (_stage == ActorStage.Staggered)
         {
-            roll = MathF.Sin(_idleTime * 15f) * 0.22f;
-            pitch = 0.14f;
+            roll = MathF.Sin(_idleTime * 15f) * 0.20f;
+            pitch = 0.12f;
         }
 
         _modelRoot.Position = new Vector3(shakeX, bob, 0f);
@@ -555,29 +567,48 @@ public sealed partial class ActorVisual : Node3D
         if (_beastBody is not null)
         {
             _beastBody.Rotation = new Vector3(pitch, 0f, roll);
-            _beastBody.Position = new Vector3(0f, _beastBody.Position.Y, forwardLunge);
+            _beastBody.Position = new Vector3(0f, 0f, forwardLunge);
+        }
+
+        // Authentic 4-leg stride gait
+        var stride = MathF.Sin(gaitPhase) * (0.10f + moving * 0.48f);
+        if (_beastLegFL is not null) _beastLegFL.Rotation = new Vector3(stride, 0f, 0f);
+        if (_beastLegBR is not null) _beastLegBR.Rotation = new Vector3(stride, 0f, 0f);
+        if (_beastLegFR is not null) _beastLegFR.Rotation = new Vector3(-stride, 0f, 0f);
+        if (_beastLegBL is not null) _beastLegBL.Rotation = new Vector3(-stride, 0f, 0f);
+
+        if (_beastNeck is not null)
+        {
+            var neckPitch = _stage == ActorStage.Windup ? -0.35f * _stageProgress : _stage == ActorStage.Strike ? 0.42f * (1f - _stageProgress) : MathF.Sin(_idleTime * 2.2f) * 0.05f;
+            _beastNeck.Rotation = new Vector3(neckPitch, MathF.Sin(_idleTime * 2.0f) * 0.08f, 0f);
         }
 
         if (_beastHead is not null)
         {
-            _beastHead.Rotation = new Vector3(pitch * 0.65f, MathF.Sin(_idleTime * 2.1f) * 0.08f, 0f);
+            _beastHead.Rotation = new Vector3(pitch * 0.5f, MathF.Sin(_idleTime * 2.3f) * 0.08f, 0f);
+        }
+
+        if (_beastJaw is not null)
+        {
+            var roar = _stage == ActorStage.Windup ? 0.40f * _stageProgress : _stage == ActorStage.Strike ? 0.62f * (1f - _stageProgress) : 0.05f;
+            _beastJaw.Rotation = new Vector3(roar, 0f, 0f);
         }
 
         if (_beastTail is not null)
         {
-            var wag = _stage == ActorStage.Strike ? MathF.Sin(_stageProgress * MathF.Tau) * 0.9f : MathF.Sin(_idleTime * 3.5f) * 0.24f;
+            var wag = _stage == ActorStage.Strike ? MathF.Sin(_stageProgress * MathF.Tau) * 0.9f : MathF.Sin(_idleTime * 3.1f) * (0.18f + moving * 0.22f);
             _beastTail.Rotation = new Vector3(0f, wag, 0f);
         }
 
         if (_beastActL is not null || _beastActR is not null)
         {
             var flap = isHover || _beastDef?.Id == "crane"
-                ? MathF.Sin(_idleTime * (_stage == ActorStage.Windup ? 14f : 7.5f)) * 0.48f
+                ? MathF.Sin(_idleTime * (_stage == ActorStage.Windup ? 12f : 6.5f)) * 0.42f
                 : _stage == ActorStage.Windup
-                    ? -0.65f * _stageProgress
+                    ? -0.55f * _stageProgress
                     : _stage == ActorStage.Strike
-                        ? 0.55f
-                        : MathF.Sin(_idleTime * 2.8f) * 0.12f;
+                        ? 0.48f
+                        : MathF.Sin(_idleTime * 2.6f) * 0.10f;
             if (_beastActL is not null) _beastActL.Rotation = new Vector3(0f, 0f, flap);
             if (_beastActR is not null) _beastActR.Rotation = new Vector3(0f, 0f, -flap);
         }

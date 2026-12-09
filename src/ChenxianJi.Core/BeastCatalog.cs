@@ -200,7 +200,7 @@ public static class BeastCatalog
             MaxHp: 124, PoiseMax: 95, MoveSpeed: 2.82f, Radius: 0.88f, AttackRange: 2.95f,
             WindupSec: 0.80f, StrikeSec: 0.58f, RecoverSec: 0.78f, Damage: 17, TravelDistance: 1.92f,
             Reach: 2.95f, Spread: 0.96f, BeastAreaShape.Lane, 0f, 0f, 0f, 0f,
-            HomeX: -6.8f, HomeZ: 11.4f,
+            HomeX: -8.8f, HomeZ: 10.2f,
             [new("ox-horn", "蛮牛玄角"), new("ox-meat", "蛮牛肉")]),
 
         new("lion", "赤焰雄狮", BeastElement.Fire, "赤金烈鬃 · 炽目雄躯口含烈焰",

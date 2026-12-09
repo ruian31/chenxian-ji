@@ -538,12 +538,13 @@ public sealed class WorldSimulation
             return;
         }
 
-        // Find nearest living player in Wilds
+        // Find nearest living player in Wilds (ignore players resting inside the South Return Portal safe ward)
         ActorState? target = null;
         var bestDistSq = float.MaxValue;
         foreach (var p in _actors.Values)
         {
             if (p.IsBot || p.Zone != ZoneId.Wilds || p.Hp <= 0) continue;
+            if (p.Z >= 7.0f && MathF.Abs(p.X) <= 4.2f) continue; // Safe teleport pad ward
             var dx = p.X - beast.X;
             var dz = p.Z - beast.Z;
             var d2 = dx * dx + dz * dz;

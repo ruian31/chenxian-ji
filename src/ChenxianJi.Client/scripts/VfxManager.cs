@@ -162,51 +162,48 @@ public sealed partial class VfxManager : Node3D
         root.Rotation = new Vector3(0, yaw, 0);
         if (species is "dragon" or "lion")
         {
-            // Directional beam/breath blast!
             for (int i = 0; i < 3; i++)
             {
                 root.AddChild(new MeshInstance3D
                 {
                     Position = new Vector3(0, 0.55f, 0.6f + i * 0.85f),
                     Rotation = new Vector3(MathF.PI * 0.5f, 0, 0),
-                    Mesh = new TorusMesh { InnerRadius = 0.35f + i * 0.15f, OuterRadius = 0.52f + i * 0.18f, Rings = 18, RingSegments = 6 },
-                    MaterialOverride = WorldBuilder.MakeMat(color, 0.1f, emission: color, emissionEnergy: 3.0f),
+                    Mesh = new TorusMesh { InnerRadius = 0.35f + i * 0.14f, OuterRadius = 0.44f + i * 0.15f, Rings = 18, RingSegments = 6 },
+                    MaterialOverride = MakeTransparentGlow(color, 0.62f, 1.75f),
                 });
             }
-            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.55f, ExpandRate = 1.8f });
+            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.52f, ExpandRate = 1.4f });
         }
         else if (species is "elephant" or "bear" or "ox")
         {
-            // Heavy earth quake double shockwave
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new TorusMesh { InnerRadius = reach * 0.42f, OuterRadius = reach * 0.58f, Rings = 24, RingSegments = 6 },
-                MaterialOverride = WorldBuilder.MakeMat(color, 0.15f, emission: color, emissionEnergy: 2.4f),
+                Position = new Vector3(0, -0.22f, 0),
+                Mesh = new PlaneMesh { Size = new Vector2(reach * 1.9f, reach * 1.9f) },
+                MaterialOverride = ArtKit.CreateRuneRingMat(new Color(color.R, color.G, color.B, 0.78f), speed: 1.6f),
             });
-            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.52f, ExpandRate = 3.2f });
+            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.50f, ExpandRate = 1.8f });
         }
         else if (species == "spider")
         {
-            // Poison mist web disc
             root.AddChild(new MeshInstance3D
             {
                 Position = new Vector3(0, -0.22f, 0.4f),
-                Mesh = new CylinderMesh { TopRadius = reach * 0.9f, BottomRadius = reach * 0.9f, Height = 0.06f, RadialSegments = 16 },
-                MaterialOverride = MakeTransparentGlow(color, 0.55f, 2.2f),
+                Mesh = new CylinderMesh { TopRadius = reach * 0.9f, BottomRadius = reach * 0.9f, Height = 0.05f, RadialSegments = 16 },
+                MaterialOverride = MakeTransparentGlow(color, 0.48f, 1.5f),
             });
-            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.78f, ExpandRate = 0.5f });
+            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.72f, ExpandRate = 0.4f });
         }
         else
         {
-            // Sweeping claw / fang / wind / water wave slash
             root.AddChild(new MeshInstance3D
             {
-                Position = new Vector3(0, 0.35f, 0.3f),
-                Mesh = new TorusMesh { InnerRadius = reach * 0.32f, OuterRadius = reach * 0.48f, Rings = 20, RingSegments = 6 },
-                Scale = new Vector3(1.1f, 0.25f, 1.0f),
-                MaterialOverride = WorldBuilder.MakeMat(color, 0.12f, emission: color, emissionEnergy: 2.6f),
+                Position = new Vector3(0, 0.30f, 0.3f),
+                Mesh = new TorusMesh { InnerRadius = reach * 0.34f, OuterRadius = reach * 0.43f, Rings = 20, RingSegments = 6 },
+                Scale = new Vector3(1.05f, 0.18f, 0.95f),
+                MaterialOverride = MakeTransparentGlow(color, 0.62f, 1.65f),
             });
-            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.42f, ExpandRate = 2.8f, SpinSpeed = 4.2f });
+            _active.Add(new ActiveEffect { Node = root, Lifetime = 0.38f, ExpandRate = 1.9f, SpinSpeed = 4.0f });
         }
     }
 
