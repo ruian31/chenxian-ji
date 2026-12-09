@@ -1307,7 +1307,7 @@ public sealed class WorldSimulation
         {
             actor.Zone = ZoneId.Wilds;
             actor.X = 0f;
-            actor.Z = 8.4f;
+            actor.Z = 7.5f;
             actor.FacingX = 0f;
             actor.FacingZ = -1f;
             actor.Hp = actor.MaxHp;
