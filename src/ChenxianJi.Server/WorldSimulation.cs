@@ -305,7 +305,8 @@ public sealed class WorldSimulation
         }
         if (ok)
         {
-            if (action is "harvest" or "deliver" or "deliver-parcel" or "sell" or "sell-fish" or "reel" or "read-root")
+            if (action is "harvest" or "deliver" or "deliver-parcel" or "sell" or "sell-fish" or "reel" or "read-root"
+                or "forge" or "sort-herbs" or "brew" or "drink-wine" or "grind" or "dry-grain" or "pray" or "bow" or "draw-water")
             {
                 var tag = action switch
                 {
@@ -315,12 +316,27 @@ public sealed class WorldSimulation
                     "sell-fish" => "+8 铜钱",
                     "deliver" => "+10 铜钱",
                     "deliver-parcel" => "+9 铜钱",
+                    "forge" => "+11 铜钱 · 淬火成器",
+                    "sort-herbs" => "+7 铜钱 · 百草分明",
+                    "brew" => "回春汤 · 气血满盈",
+                    "drink-wine" => "青梅酒 · 气血满盈",
+                    "grind" => "+11 铜钱 · 新米飘香",
+                    "dry-grain" => "+5 铜钱 · 晒谷盈匾",
+                    "draw-water" => "山泉清冽 · 气血满盈",
+                    "pray" or "bow" => "古祠求签",
                     "read-root" => $"{actor.Mortal.SpiritRoot} · {actor.Mortal.MortalTalent}",
                     _ => "",
                 };
                 if (!string.IsNullOrEmpty(tag))
                 {
-                    Emit(actor, ActionKind.Interact, action == "read-root" ? ElementType.Frost : ElementType.None, actor.X, actor.Z, tag);
+                    var el = action switch
+                    {
+                        "read-root" => ElementType.Frost,
+                        "forge" => ElementType.Fire,
+                        "pray" or "bow" => ElementType.Thunder,
+                        _ => ElementType.None,
+                    };
+                    Emit(actor, ActionKind.Interact, el, actor.X, actor.Z, tag);
                 }
             }
             if (action == "read-root")
