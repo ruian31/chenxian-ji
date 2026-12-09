@@ -18,21 +18,13 @@ public sealed partial class ActorVisual : Node3D
     private Node3D? _leftArm;
     private Node3D? _rightArm;
 
-    // Beast-specific articulated joints & live telegraph
-    private Node3D? _beastBody;
-    private Node3D? _beastNeck;
-    private Node3D? _beastHead;
-    private Node3D? _beastJaw;
-    private Node3D? _beastActL;
-    private Node3D? _beastActR;
-    private Node3D? _beastTail;
-    private Node3D? _beastLegFL;
-    private Node3D? _beastLegFR;
-    private Node3D? _beastLegBL;
-    private Node3D? _beastLegBR;
+    // Beast-specific articulated animator & live telegraph
+    private BeastAnimator? _beastAnim;
     private MeshInstance3D? _telegraphMesh;
     private StandardMaterial3D? _telegraphMat;
     private BeastDef? _beastDef;
+    private int _lastHp = -1;
+    private float _smoothHumanMove;
 
     // Human extras (aura ring, flying sword, counter ring)
     private MeshInstance3D? _auraRing;
@@ -153,17 +145,7 @@ public sealed partial class ActorVisual : Node3D
         if (rig is null) return;
         _rigNode = rig;
         _modelRoot.AddChild(rig);
-        _beastBody = rig.FindChild("Body", recursive: true, owned: false) as Node3D;
-        _beastNeck = rig.FindChild("Neck", recursive: true, owned: false) as Node3D;
-        _beastHead = rig.FindChild("Head", recursive: true, owned: false) as Node3D;
-        _beastJaw = rig.FindChild("Jaw", recursive: true, owned: false) as Node3D;
-        _beastActL = rig.FindChild("ActionL", recursive: true, owned: false) as Node3D;
-        _beastActR = rig.FindChild("ActionR", recursive: true, owned: false) as Node3D;
-        _beastTail = rig.FindChild("Tail", recursive: true, owned: false) as Node3D;
-        _beastLegFL = rig.FindChild("LegFL", recursive: true, owned: false) as Node3D;
-        _beastLegFR = rig.FindChild("LegFR", recursive: true, owned: false) as Node3D;
-        _beastLegBL = rig.FindChild("LegBL", recursive: true, owned: false) as Node3D;
-        _beastLegBR = rig.FindChild("LegBR", recursive: true, owned: false) as Node3D;
+        _beastAnim = new BeastAnimator(def.Id, rig);
 
         // Ground attack telegraph matching BeastAreaShape (Lane / Circle / Sector)
         var teleColor = Color.FromHtml(def.ColorHex);
@@ -258,7 +240,23 @@ public sealed partial class ActorVisual : Node3D
         _stageProgress = snap.StageProgress;
         _isDead = snap.Hp <= 0 || snap.Stage == ActorStage.Dead;
 
-        Visible = !_isDead;
+        if (_beastAnim is not null)
+        {
+            if (_lastHp > 0 && snap.Hp < _lastHp) _beastAnim.TriggerHit();
+            if (!_isDead) _beastAnim.ResetAlive();
+        }
+        _lastHp = snap.Hp;
+
+        if (_isBeast && _beastAnim is not null)
+        {
+            Visible = !_isDead || !_beastAnim.IsFinishedDying;
+            _nameLabel.Visible = !_isDead;
+            if (_statusLabel is not null && _isDead) _statusLabel.Visible = false;
+        }
+        else
+        {
+            Visible = !_isDead;
+        }
 
         if (!_isDummy && !_isBeast && _lastRealmRank != snap.RealmRank)
         {
@@ -451,22 +449,29 @@ public sealed partial class ActorVisual : Node3D
 
     public override void _Process(double delta)
     {
-        if (_isDead) return;
+        if (_isDead && (!_isBeast || _beastAnim is null || _beastAnim.IsFinishedDying))
+        {
+            if (_isDead && Visible) Visible = false;
+            return;
+        }
         var dt = (float)delta;
         _idleTime += dt;
         var prev = Position;
-        Position = Position.Lerp(_targetPos, MathF.Min(1f, dt * 15f));
+        Position = Position.Lerp(_targetPos, MathF.Min(1f, dt * 13f));
         var moveSpeed = Position.DistanceTo(prev) / MathF.Max(0.001f, dt);
-        var moving = Math.Clamp(moveSpeed / 4.0f, 0f, 1f);
+        var rawMoving = Math.Clamp(moveSpeed / (_isBeast ? 2.6f : 4.0f), 0f, 1.15f);
 
         var curYaw = _modelRoot.Rotation.Y;
-        var nextYaw = Mathf.LerpAngle(curYaw, _targetYaw, MathF.Min(1f, dt * 16f));
+        var nextYaw = Mathf.LerpAngle(curYaw, _targetYaw, MathF.Min(1f, dt * (_isBeast ? 9.5f : 16f)));
 
         if (_isBeast)
         {
-            AnimateBeast(dt, moving, nextYaw);
+            AnimateBeast(dt, rawMoving, nextYaw);
             return;
         }
+
+        _smoothHumanMove = Mathf.Lerp(_smoothHumanMove, rawMoving, MathF.Min(1f, dt * 11f));
+        var moving = Math.Clamp(_smoothHumanMove, 0f, 1f);
 
         if (_isDummy)
         {
@@ -533,90 +538,16 @@ public sealed partial class ActorVisual : Node3D
 
     private void AnimateBeast(float dt, float moving, float nextYaw)
     {
-        var isHover = _beastDef?.Id is "dragon" or "bat";
-        var gaitPhase = _idleTime * (4.2f + moving * 6.5f);
-        var bob = isHover
-            ? MathF.Sin(_idleTime * 2.8f) * 0.12f
-            : MathF.Abs(MathF.Sin(gaitPhase)) * (0.025f + moving * 0.065f);
-
-        var pitch = 0f;
-        var roll = 0f;
-        var shakeX = 0f;
-        var forwardLunge = 0f;
-
-        if (_stage == ActorStage.Windup)
+        _beastAnim?.Update(dt, _idleTime, moving, _isDead ? ActorStage.Dead : _stage, _stageProgress, _modelRoot, nextYaw);
+        if (_isDead && _beastAnim is { IsFinishedDying: true })
         {
-            pitch = -0.22f * _stageProgress;
-            shakeX = MathF.Sin(_idleTime * 42f) * 0.045f * _stageProgress;
-            bob += _stageProgress * (isHover ? 0.22f : 0.06f);
-        }
-        else if (_stage == ActorStage.Strike)
-        {
-            pitch = 0.28f * (1f - _stageProgress);
-            forwardLunge = MathF.Sin(_stageProgress * MathF.PI) * 0.36f;
-        }
-        else if (_stage == ActorStage.Staggered)
-        {
-            roll = MathF.Sin(_idleTime * 15f) * 0.20f;
-            pitch = 0.12f;
-        }
-
-        _modelRoot.Position = new Vector3(shakeX, bob, 0f);
-        _modelRoot.Rotation = new Vector3(0f, nextYaw, 0f);
-
-        if (_beastBody is not null)
-        {
-            _beastBody.Rotation = new Vector3(pitch, 0f, roll);
-            _beastBody.Position = new Vector3(0f, 0f, forwardLunge);
-        }
-
-        // Authentic 4-leg stride gait
-        var stride = MathF.Sin(gaitPhase) * (0.10f + moving * 0.48f);
-        if (_beastLegFL is not null) _beastLegFL.Rotation = new Vector3(stride, 0f, 0f);
-        if (_beastLegBR is not null) _beastLegBR.Rotation = new Vector3(stride, 0f, 0f);
-        if (_beastLegFR is not null) _beastLegFR.Rotation = new Vector3(-stride, 0f, 0f);
-        if (_beastLegBL is not null) _beastLegBL.Rotation = new Vector3(-stride, 0f, 0f);
-
-        if (_beastNeck is not null)
-        {
-            var neckPitch = _stage == ActorStage.Windup ? -0.35f * _stageProgress : _stage == ActorStage.Strike ? 0.42f * (1f - _stageProgress) : MathF.Sin(_idleTime * 2.2f) * 0.05f;
-            _beastNeck.Rotation = new Vector3(neckPitch, MathF.Sin(_idleTime * 2.0f) * 0.08f, 0f);
-        }
-
-        if (_beastHead is not null)
-        {
-            _beastHead.Rotation = new Vector3(pitch * 0.5f, MathF.Sin(_idleTime * 2.3f) * 0.08f, 0f);
-        }
-
-        if (_beastJaw is not null)
-        {
-            var roar = _stage == ActorStage.Windup ? 0.40f * _stageProgress : _stage == ActorStage.Strike ? 0.62f * (1f - _stageProgress) : 0.05f;
-            _beastJaw.Rotation = new Vector3(roar, 0f, 0f);
-        }
-
-        if (_beastTail is not null)
-        {
-            var wag = _stage == ActorStage.Strike ? MathF.Sin(_stageProgress * MathF.Tau) * 0.9f : MathF.Sin(_idleTime * 3.1f) * (0.18f + moving * 0.22f);
-            _beastTail.Rotation = new Vector3(0f, wag, 0f);
-        }
-
-        if (_beastActL is not null || _beastActR is not null)
-        {
-            var flap = isHover || _beastDef?.Id == "crane"
-                ? MathF.Sin(_idleTime * (_stage == ActorStage.Windup ? 12f : 6.5f)) * 0.42f
-                : _stage == ActorStage.Windup
-                    ? -0.55f * _stageProgress
-                    : _stage == ActorStage.Strike
-                        ? 0.48f
-                        : MathF.Sin(_idleTime * 2.6f) * 0.10f;
-            if (_beastActL is not null) _beastActL.Rotation = new Vector3(0f, 0f, flap);
-            if (_beastActR is not null) _beastActR.Rotation = new Vector3(0f, 0f, -flap);
+            Visible = false;
         }
 
         // Update live ground telegraph during Windup
         if (_telegraphMesh is not null && _telegraphMat is not null && _beastDef is not null)
         {
-            var showTele = _stage == ActorStage.Windup;
+            var showTele = !_isDead && _stage == ActorStage.Windup;
             _telegraphMesh.Visible = showTele;
             if (showTele)
             {
