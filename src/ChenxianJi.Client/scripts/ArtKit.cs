@@ -1,0 +1,182 @@
+using Godot;
+
+namespace ChenxianJi.Client;
+
+public static class ArtKit
+{
+    private static Shader? _waterShader;
+    private static Shader? _runeShader;
+    private static Shader? _foliageShader;
+    private static Shader? _lanternPoolShader;
+    private static readonly Dictionary<string, StandardMaterial3D> SharedPbrCache = [];
+
+    private static Shader LoadShader(ref Shader? cache, string path)
+    {
+        cache ??= GD.Load<Shader>(path);
+        return cache;
+    }
+
+    public static ShaderMaterial CreateWaterMat(Color shallow, Color deep, float speed = 0.50f, float scale = 3.8f)
+    {
+        var mat = new ShaderMaterial { Shader = LoadShader(ref _waterShader, "res://assets/shaders/stylized_water.gdshader") };
+        mat.SetShaderParameter("shallow_color", shallow);
+        mat.SetShaderParameter("deep_color", deep);
+        mat.SetShaderParameter("wave_speed", speed);
+        mat.SetShaderParameter("wave_scale", scale);
+        return mat;
+    }
+
+    public static ShaderMaterial CreateRuneRingMat(Color color, float speed = 0.40f)
+    {
+        var mat = new ShaderMaterial { Shader = LoadShader(ref _runeShader, "res://assets/shaders/rune_ring.gdshader") };
+        mat.SetShaderParameter("ring_color", color);
+        mat.SetShaderParameter("speed", speed);
+        return mat;
+    }
+
+    public static ShaderMaterial CreateFoliageMat(Color baseColor, Color tipColor, float windStrength = 0.06f)
+    {
+        var mat = new ShaderMaterial { Shader = LoadShader(ref _foliageShader, "res://assets/shaders/stylized_foliage.gdshader") };
+        mat.SetShaderParameter("albedo_color", baseColor);
+        mat.SetShaderParameter("tip_color", tipColor);
+        mat.SetShaderParameter("wind_strength", windStrength);
+        return mat;
+    }
+
+    public static ShaderMaterial CreateLanternPoolMat(Color color)
+    {
+        var mat = new ShaderMaterial { Shader = LoadShader(ref _lanternPoolShader, "res://assets/shaders/lantern_pool.gdshader") };
+        mat.SetShaderParameter("glow_color", color);
+        return mat;
+    }
+
+    private static StandardMaterial3D BuildTexturedPbr(
+        string texStem,
+        Color tint,
+        float roughness,
+        float metallic = 0f,
+        float normalScale = 0.85f,
+        Vector2? uvScale = null)
+    {
+        var albedo = GD.Load<Texture2D>($"res://assets/textures/{texStem}_albedo.png");
+        var normal = GD.Load<Texture2D>($"res://assets/textures/{texStem}_normal.png");
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = tint,
+            AlbedoTexture = albedo,
+            Roughness = roughness,
+            Metallic = metallic,
+            NormalEnabled = normal is not null,
+            NormalTexture = normal,
+            NormalScale = normalScale,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+        if (uvScale is not null)
+        {
+            mat.Uv1Scale = new Vector3(uvScale.Value.X, uvScale.Value.Y, 1f);
+        }
+        return mat;
+    }
+
+    public static StandardMaterial3D CreateCourtyardStoneMat(Vector2 uvScale) =>
+        BuildTexturedPbr("stone_courtyard", Colors.White, roughness: 0.84f, normalScale: 0.95f, uvScale: uvScale);
+
+    public static StandardMaterial3D CreateSageMeadowMat(Vector2 uvScale) =>
+        BuildTexturedPbr("meadow_grass", Colors.White, roughness: 0.94f, normalScale: 0.80f, uvScale: uvScale);
+
+    public static StandardMaterial3D CreateEarthPathMat(Vector2 uvScale) =>
+        BuildTexturedPbr("earth_path", Colors.White, roughness: 0.94f, normalScale: 0.90f, uvScale: uvScale);
+
+    public static StandardMaterial3D CreateSoilFurrowMat(Vector2 uvScale) =>
+        BuildTexturedPbr("soil_furrow", Colors.White, roughness: 0.96f, normalScale: 1.10f, uvScale: uvScale);
+
+    public static StandardMaterial3D CreateWoodPlankMat(Vector2 uvScale) =>
+        BuildTexturedPbr("wood_timber", new Color(1.06f, 1.02f, 0.96f), roughness: 0.82f, normalScale: 0.85f, uvScale: uvScale);
+
+    private static StandardMaterial3D? ResolveSharedBlenderMaterial(string matName)
+    {
+        if (SharedPbrCache.TryGetValue(matName, out var cached))
+            return cached;
+
+        StandardMaterial3D? mat = matName switch
+        {
+            "Mat_WoodTimber" => BuildTexturedPbr("wood_timber", Colors.White, roughness: 0.78f, normalScale: 0.85f),
+            "Mat_DarkWood" => BuildTexturedPbr("wood_timber", new Color(0.52f, 0.42f, 0.36f), roughness: 0.72f, normalScale: 0.85f),
+            "Mat_WoodCrimson" => BuildTexturedPbr("wood_crimson", Colors.White, roughness: 0.56f, normalScale: 0.70f),
+            "Mat_StoneCarved" => BuildTexturedPbr("stone_carved", new Color(0.76f, 0.82f, 0.84f), roughness: 0.84f, normalScale: 0.95f),
+            "Mat_StoneCoping" => BuildTexturedPbr("stone_carved", new Color(1.18f, 1.20f, 1.15f), roughness: 0.78f, normalScale: 0.80f),
+            "Mat_PlasterWall" => BuildTexturedPbr("plaster_wall", Colors.White, roughness: 0.90f, normalScale: 0.65f),
+            "Mat_RoofTealA" => BuildTexturedPbr("roof_teal", new Color(0.92f, 0.98f, 1.0f), roughness: 0.46f, metallic: 0.08f, normalScale: 0.90f),
+            "Mat_RoofTealB" => BuildTexturedPbr("roof_teal", new Color(1.08f, 1.12f, 1.10f), roughness: 0.48f, metallic: 0.08f, normalScale: 0.90f),
+            "Mat_RoofRustA" => BuildTexturedPbr("roof_rust", new Color(0.94f, 0.94f, 0.94f), roughness: 0.66f, normalScale: 0.85f),
+            "Mat_RoofRustB" => BuildTexturedPbr("roof_rust", new Color(1.08f, 1.04f, 1.02f), roughness: 0.68f, normalScale: 0.85f),
+            "Mat_RoofTeaA" => BuildTexturedPbr("wood_timber", new Color(0.84f, 0.78f, 0.68f), roughness: 0.78f, normalScale: 0.75f),
+            "Mat_RoofTeaB" => BuildTexturedPbr("wood_timber", new Color(0.96f, 0.88f, 0.76f), roughness: 0.80f, normalScale: 0.75f),
+            "Mat_RidgeSlate" => BuildTexturedPbr("stone_carved", new Color(0.45f, 0.62f, 0.66f), roughness: 0.56f, metallic: 0.12f, normalScale: 0.80f),
+            "Mat_PineBark" => BuildTexturedPbr("wood_timber", new Color(0.68f, 0.52f, 0.42f), roughness: 0.92f, normalScale: 1.05f),
+            "Mat_PineDark" => BuildTexturedPbr("meadow_grass", new Color(0.55f, 0.88f, 0.74f), roughness: 0.86f, normalScale: 0.70f),
+            "Mat_PineTop" => BuildTexturedPbr("meadow_grass", new Color(0.84f, 1.12f, 0.86f), roughness: 0.84f, normalScale: 0.65f),
+            "Mat_BurlapSack" => BuildTexturedPbr("plaster_wall", new Color(0.86f, 0.76f, 0.56f), roughness: 0.94f, normalScale: 0.90f),
+            _ => null,
+        };
+
+        if (mat is not null)
+        {
+            SharedPbrCache[matName] = mat;
+        }
+        return mat;
+    }
+
+    /// <summary>
+    /// Binds Blender exported mesh nodes onto our single shared Godot PBR texture/normal-map library.
+    /// Keeps every .glb tiny while giving the entire village rich normal-mapped surface relief!
+    /// </summary>
+    public static void ApplySharedPbrMaterials(Node node)
+    {
+        if (node is MeshInstance3D mi && mi.Mesh is not null)
+        {
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                var orig = mi.GetActiveMaterial(s);
+                var name = orig?.ResourceName ?? "";
+                if (string.IsNullOrEmpty(name) && mi.Name.ToString().StartsWith("Mesh_"))
+                {
+                    name = mi.Name.ToString()[5..];
+                }
+                var shared = ResolveSharedBlenderMaterial(name);
+                if (shared is not null)
+                {
+                    mi.SetSurfaceOverrideMaterial(s, shared);
+                }
+            }
+        }
+        foreach (Node child in node.GetChildren())
+        {
+            ApplySharedPbrMaterials(child);
+        }
+    }
+
+    public static StandardMaterial3D CreateSoftShadowMat(float opacity = 0.46f)
+    {
+        const int size = 64;
+        var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                var dx = (x - size * 0.5f) / (size * 0.5f);
+                var dy = (y - size * 0.5f) / (size * 0.5f);
+                var d = MathF.Sqrt(dx * dx + dy * dy);
+                var a = Math.Clamp((1f - d) * opacity, 0f, opacity);
+                img.SetPixel(x, y, new Color(0.14f, 0.17f, 0.22f, a));
+            }
+        }
+        var tex = ImageTexture.CreateFromImage(img);
+        return new StandardMaterial3D
+        {
+            AlbedoTexture = tex,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        };
+    }
+}
