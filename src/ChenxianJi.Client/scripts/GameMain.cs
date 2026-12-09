@@ -66,6 +66,7 @@ public sealed partial class GameMain : Node3D
     private bool _autoSwitchWilds;
     private bool _autoOpenCodex;
     private bool _autoDemoSkill;
+    private bool _autoShowcaseVfx;
     private bool _didAutoSwitch;
     private bool _didDemoSkill;
 
@@ -141,6 +142,10 @@ public sealed partial class GameMain : Node3D
             else if (cmdArgs[i] == "--demo-skill")
             {
                 _autoDemoSkill = true;
+            }
+            else if (cmdArgs[i] == "--showcase-vfx")
+            {
+                _autoShowcaseVfx = true;
             }
             else if (cmdArgs[i] == "--cam" && i + 1 < cmdArgs.Length)
             {
@@ -296,6 +301,11 @@ public sealed partial class GameMain : Node3D
                 _didDemoSkill = true;
                 _selectedElement = ElementType.Fire;
                 _queuedAction = ActionKind.MyriadSwords;
+            }
+            if (_autoShowcaseVfx && !_didDemoSkill && _screenshotDelayFrames == 18)
+            {
+                _didDemoSkill = true;
+                _vfx.SpawnSkillShowcase(_camOverride ?? new Vector3(0f, 0f, 4.5f));
             }
             if (_autoOpenCodex && !_codexPanel.Visible && _screenshotDelayFrames == 18)
             {
