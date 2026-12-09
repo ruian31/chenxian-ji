@@ -41,11 +41,14 @@ public sealed class MortalState
     public double BiteAtSec { get; set; }
     public bool WorkshopPrepared { get; set; }
     public bool HasParcel { get; set; }
+    public bool ForgeHeated { get; set; }
+    public string FortuneSign { get; set; } = "";
     public List<string> CompletedTasks { get; set; } = [];
     public Dictionary<string, int> WorkCounts { get; set; } = [];
     public string SpiritRoot { get; set; } = "";
     public string MortalTalent { get; set; } = "";
     public int ChatCursor { get; set; }
+    public int RumorCursor { get; set; }
 
     public PlotStage GetPlotStage(double nowSec)
     {
@@ -72,6 +75,8 @@ public sealed class MortalState
             BiteRemainingSec = biteRem,
             WorkshopPrepared = WorkshopPrepared,
             HasParcel = HasParcel,
+            ForgeHeated = ForgeHeated,
+            FortuneSign = FortuneSign,
             CompletedTasks = [.. CompletedTasks],
             ReadyForMirror = CompletedTasks.Count >= MortalRules.RequiredTasksForMirror,
             SpiritRoot = SpiritRoot,
@@ -93,6 +98,8 @@ public sealed class MortalStateView
     public int BiteRemainingSec { get; set; }
     public bool WorkshopPrepared { get; set; }
     public bool HasParcel { get; set; }
+    public bool ForgeHeated { get; set; }
+    public string FortuneSign { get; set; } = "";
     public List<string> CompletedTasks { get; set; } = [];
     public bool ReadyForMirror { get; set; }
     public string SpiritRoot { get; set; } = "";
@@ -115,6 +122,9 @@ public static class MortalRules
         new("workshop", "交一份木工件", "在木作工棚备料，再交付木件。"),
         new("fishing", "钓起一尾鱼", "在荷塘抛竿，等鱼咬钩后收线。"),
         new("errands", "跑一趟送货单", "在驿牌领取包裹，送到木作工棚。"),
+        new("smithy", "打一把好铁器", "在东街打铁铺鼓风添炭，再锻打成器。"),
+        new("apothecary", "理一帖百草药", "在回春药铺帮分草药或抓药煎汤。"),
+        new("mill", "推一盘新稻米", "在村中石磨晒谷场碾米或翻晒稻谷。"),
     ];
 
     public static readonly IReadOnlyList<MortalSiteDef> Sites =
@@ -126,6 +136,13 @@ public static class MortalRules
         new("workshop", "木作工棚", "备料交货 · 收包裹", 10.6f, 14.8f, 3.4f),
         new("tea", "山风茶棚", "品茗歇脚 · 回满气血", 11.4f, 20.0f, 3.2f),
         new("mirror", "照灵镜", "查验灵根与天赋", 0.0f, 17.2f, 3.0f),
+        // Expanded ancient mortal quarter sites
+        new("smithy", "打铁铺", "鼓风添炭 · 锻打铁器", 23.5f, 13.5f, 4.2f),
+        new("apothecary", "回春药铺", "分拣草药 · 煎汤调气血", 23.8f, 21.2f, 4.2f),
+        new("tavern", "望山酒肆", "温酒歇脚 · 打听山野传闻", 22.8f, 30.8f, 4.8f),
+        new("well", "辘轳古井", "摇辘轳汲山泉清冽井水", -3.8f, 26.8f, 3.0f),
+        new("mill", "石磨晒谷场", "推磨碾米 · 翻晒竹匾稻谷", 6.4f, 27.8f, 3.8f),
+        new("shrine", "土地祠", "焚香祈福 · 求古坊签文", -11.8f, 34.4f, 3.4f),
     ];
 
     public static readonly IReadOnlyList<ResidentDef> Residents =
@@ -135,21 +152,56 @@ public static class MortalRules
             [
                 "这筐是新筛的米，晒过一遍才有这股香。",
                 "上午来的人都买小半袋，够家里吃三天。",
-                "我这里常留一把碎米，收摊时拿去荷塘喂锦鲤。",
+                "南边新修了石磨晒谷场，稻谷碾成精米卖价可比毛谷高出不少。",
             ]),
         new(
             "resident_tea", "柳婶", "山风茶棚东家", 9.2f, 19.6f, 0x656C81u,
             [
                 "刚收工的都爱来坐一会儿，吹吹山风喝碗热茶。",
                 "顺着青石桥往北望，能数到山门前的灯。我总数着数着就忘了喝茶。",
-                "靠栏那把矮凳我擦过了，累了就来歇脚。",
+                "往东走过巷口就是回春药铺和望山酒肆，傍晚灯笼点起来可热闹了。",
             ]),
         new(
             "resident_gardener", "老周", "南畦守田人", -5.8f, 11.4f, 0x657952u,
             [
                 "田埂上湿，脚下慢一点。稻苗浇完水很快就能抽穗。",
-                "太阳一高，锦鲤就钻进荷叶底下了，但抛竿耐心等几息总会咬钩。",
+                "西头溪畔新架了大木水车，吱呀吱呀转上一天，梯田水就不愁了。",
                 "咱们山门凡居安稳得很，哪怕将来引气进了仙门，也常回来走走。",
+            ]),
+        new(
+            "resident_blacksmith", "陈铁山", "打铁铺铁匠师傅", 20.4f, 15.0f, 0x5A4338u,
+            [
+                "打铁讲究火候！先拉两下风箱把炭火烧透，铁胚红亮了才经得起千锤百炼。",
+                "山门里的仙师御剑乘风，咱们凡人照样靠手里的铁锤、锄头过好安生日子。",
+                "炉火正旺，想帮忙锻两把镰刀锄头挣些铜钱，尽管上前搭把手！",
+            ]),
+        new(
+            "resident_doctor", "苏白术", "回春堂坐堂大夫", 21.2f, 24.4f, 0x4A6B62u,
+            [
+                "屋檐下晒的都是山里采来的金银花、艾叶与黄精，晴日里香气能飘半条街。",
+                "若在幽翠灵林沾了蛇毒或寒气，回来喝一碗温补安神汤最管用。",
+                "药柜里百子抽屉刚分完一半，你若有空，来铺前搭手分拣几味草药也是桩善事。",
+            ]),
+        new(
+            "resident_tavern", "杜三娘", "望山酒肆东家", 19.0f, 34.4f, 0x8A3E3Au,
+            [
+                "客官里面请！门口那几坛青梅老酒封了三秋，揭开泥封香得能勾住过路仙鹤。",
+                "南北行商、采药人、下山历练的弟子都爱在咱楼上歇脚，山野里的奇闻一箩筐。",
+                "东院晾着新染的靛蓝与姜黄布匹，风吹起来配着酒幌子，才像座活生生的古坊嘛。",
+            ]),
+        new(
+            "resident_weaver", "林阿婆", "西院织布阿婆", -21.4f, 26.8f, 0x6B6258u,
+            [
+                "西院这几间白墙青瓦屋住了三代人，院外种着白菜萝卜，篱笆边晒着稻草垛。",
+                "每天早上我都去村中辘轳古井打两桶山泉水，清甜得很。",
+                "荷塘边新修了座六角观荷亭，风轻的时候坐那儿看锦鲤，心里头最清净。",
+            ]),
+        new(
+            "resident_storyteller", "白先生", "古树下说书人", -6.4f, 36.2f, 0x485B76u,
+            [
+                "听我一句闲谈：这棵老银杏少说也有三百年，凡坊百姓过年过节都来挂条红绸祈安。",
+                "往南穿过『凡居古坊』牌坊，便是绵延百里的凡尘古道；往北过青石桥，才入尘仙山门。",
+                "听说北边幽翠灵林里蛰伏着十七种奇异妖兽，用冰火雷相克之法破势，最见奇效！",
             ]),
     ];
 
@@ -161,7 +213,29 @@ public static class MortalRules
         ["workshop"] = "手稳心细",
         ["fishing"] = "耐心观水",
         ["errands"] = "识途善记",
+        ["smithy"] = "百炼沉心",
+        ["apothecary"] = "识草辨药",
+        ["mill"] = "勤勉踏实",
     };
+
+    private static readonly string[] TavernRumors =
+    [
+        "行商低声道：「北边幽翠灵林的炎棘巨蜥与赤焰雄狮最怕寒霜灵诀，浇上一记寒魄新星立见奇效。」",
+        "采药客笑道：「岩甲蟹、苔背巨鳄这些水风妖兽，见了惊雷剑气便浑身麻痹，破势极快！」",
+        "老猎户抿口酒：「霜角白鹿、织雾蛛与青纹巨蟒皆属冰毒一脉，玄火离火龙卷一卷便退避三舍。」",
+        "游方道人轻叹：「遇上苍雷灵龙、岩背巨象这等重甲巨兽蓄势时，莫硬抗，掐准时机敲响镇魂铃可一举破势！」",
+        "过路书生道：「凡居古坊原是百年前尘仙山脚下的驿镇，如今灯火安稳，仙凡两不惊扰。」",
+    ];
+
+    private static readonly string[] ShrineFortunes =
+    [
+        "【上上签】青溪照月云开处，一剑凌霜问仙途。宜破境、宜远行。",
+        "【上吉签】稻浪千重风送暖，市井烟火自长宁。宜耕作、宜商贸。",
+        "【上吉签】百炼炉红金石鸣，心定手稳百事成。宜锻器、宜治艺。",
+        "【中吉签】古树红绸风里动，山泉一盏涤尘心。宜品茗、宜访友。",
+        "【吉签】荷风拂水锦鲤跃，静待良机鱼自来。宜垂钓、宜静守。",
+        "【上上签】雷火交鸣破迷雾，守心持正遇贵人。宜历练幽翠灵林。",
+    ];
 
     public static MortalSiteDef? FindNearestSite(float x, float z)
     {
@@ -338,6 +412,71 @@ public static class MortalRules
 
             case ("tea", "drink-tea"):
                 return (true, "柳婶替你斟了一碗山泉热茶，浑身舒坦，气血已回满。", true);
+
+            case ("smithy", "stoke"):
+                if (state.ForgeHeated)
+                    return (false, "炉火已经通红炽烈，可直接上铁砧锻打。", false);
+                state.ForgeHeated = true;
+                return (true, "拉动风箱添入木炭，砖炉火星四溅，铁胚已烧得通红！", false);
+
+            case ("smithy", "forge"):
+                if (!state.ForgeHeated)
+                    return (false, "炭火未旺，请先鼓风添炭烧红铁胚。", false);
+                state.ForgeHeated = false;
+                state.Coins += 11;
+                Complete("smithy");
+                return (true, "叮当淬火成器！陈铁山称赞手艺稳当，付你工钱 11 铜钱。", false);
+
+            case ("apothecary", "sort-herbs"):
+                state.Coins += 7;
+                Complete("apothecary");
+                return (true, "你替苏大夫分拣好当归、金银花与艾叶，收下酬劳 7 铜钱。", false);
+
+            case ("apothecary", "brew"):
+                if (state.Coins < 5)
+                    return (false, "铜钱不足（抓药煎汤需 5 铜钱），可先帮大夫分拣草药。", false);
+                state.Coins -= 5;
+                Complete("apothecary");
+                return (true, "砂罐温火煎出一碗回春安神汤，饮罢百脉通畅，气血回满！", true);
+
+            case ("tavern", "drink-wine"):
+                if (state.Coins < 6)
+                    return (false, "铜钱不足（一壶青梅老酒需 6 铜钱）。", false);
+                state.Coins -= 6;
+                return (true, "杜三娘温来一壶三秋青梅酒，配一碟茴香豆，暖胃舒心，气血回满！", true);
+
+            case ("tavern", "rumor"):
+                var rumor = TavernRumors[state.RumorCursor % TavernRumors.Length];
+                state.RumorCursor++;
+                return (true, rumor, false);
+
+            case ("well", "draw-water"):
+                var extraTip = plot == PlotStage.Dry ? "（南畦稻田正待浇水，这井水甘冽正好用得上。）" : "";
+                return (true, $"吱呀摇起辘轳，汲得一桶清冽山泉井水，掬水洗尘，气血回满。{extraTip}", true);
+
+            case ("mill", "grind"):
+                if (state.Rice <= 0)
+                    return (false, "手上没有稻谷可碾，可先翻晒竹匾稻谷或去南畦收稻。", false);
+                state.Rice--;
+                state.Coins += 11;
+                Complete("mill");
+                return (true, "推动青石磨盘碾出雪白精米，粮栈当场收走，得 11 铜钱！", false);
+
+            case ("mill", "dry-grain"):
+                state.Coins += 5;
+                Complete("mill");
+                return (true, "你将竹匾里的金黄稻谷与红椒翻晒均匀，领得工钱 5 铜钱。", false);
+
+            case ("shrine", "pray"):
+                if (state.Coins < 2)
+                    return (false, "香火钱不足（需 2 铜钱），也可诚心免费叩拜求签。", false);
+                state.Coins -= 2;
+                state.FortuneSign = ShrineFortunes[rng.Next(ShrineFortunes.Length)];
+                return (true, $"三炷清香袅袅升起，抽得竹签：{state.FortuneSign}", false);
+
+            case ("shrine", "bow"):
+                state.FortuneSign = ShrineFortunes[rng.Next(ShrineFortunes.Length)];
+                return (true, $"你在土地祠前诚心一拜，古树红绸轻拂，得签文：{state.FortuneSign}", false);
 
             default:
                 return (false, "此处无法进行这项事务。", false);

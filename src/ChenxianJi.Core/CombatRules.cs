@@ -52,10 +52,10 @@ public static class CombatRules
     public const int SwordIntentThreshold = 6;
     public const float CounterMultiplier = 1.55f;
 
-    // World bounds
-    public const float WorldHalfExtentX = 24f;
+    // World bounds (expanded ancient mortal quarter to X: [-36, 36], Z: [-22, 45])
+    public const float WorldHalfExtentX = 36f;
     public const float WorldMinZ = -22f;
-    public const float WorldMaxZ = 25f;
+    public const float WorldMaxZ = 45f;
 
     public const float WildsHalfExtentX = 16.2f;
     public const float WildsMinZ = -21.0f;
