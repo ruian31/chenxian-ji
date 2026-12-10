@@ -17,6 +17,7 @@ public sealed partial class GameMain : Node3D
     private MeshInstance3D _aimReticle = null!;
     private MortalPanel _mortalPanel = null!;
     private BeastCodexPanel _codexPanel = null!;
+    private WorldMapPanel _worldMap = null!;
 
     // Minimal, refined Xianxia HUD
     private PanelContainer _loginPanel = null!;
@@ -200,7 +201,21 @@ public sealed partial class GameMain : Node3D
 
     public override void _ExitTree() => _net.Dispose();
 
-    private bool IsAnyModalOpen() => _mortalPanel.Visible || _codexPanel.Visible;
+    private bool IsAnyModalOpen() => _mortalPanel.Visible || _codexPanel.Visible || _worldMap.Visible;
+
+    private void ToggleWorldMap()
+    {
+        if (!_net.IsConnected || _loginPanel.Visible || !_hasLocalPlayer) return;
+        if (_worldMap.Visible)
+        {
+            _worldMap.Close();
+            return;
+        }
+
+        _mortalPanel.Close();
+        _codexPanel.Close();
+        _worldMap.Open();
+    }
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -210,9 +225,18 @@ public sealed partial class GameMain : Node3D
         {
             if (key.Keycode == Key.Escape)
             {
+                if (_worldMap.Visible) { _worldMap.Close(); return; }
                 if (_codexPanel.Visible) { _codexPanel.Close(); return; }
                 if (_mortalPanel.Visible) { _mortalPanel.Close(); return; }
             }
+
+            if (key.Keycode == Key.G)
+            {
+                ToggleWorldMap();
+                return;
+            }
+
+            if (_worldMap.Visible) return;
 
             if (key.Keycode == Key.B)
             {
@@ -364,6 +388,7 @@ public sealed partial class GameMain : Node3D
             _wasModalOpen = false;
             _mortalPanel.Close();
             _codexPanel.Close();
+            _worldMap.Close();
             _loginStatus.Text = _net.StatusText;
             _reconnectCooldown = 0.6f;
         }
@@ -582,7 +607,7 @@ public sealed partial class GameMain : Node3D
 
     private void UpdateMouseAim()
     {
-        if (!_aimReticle.Visible) return;
+        if (!_aimReticle.Visible || _worldMap.Visible) return;
         var mousePos = GetViewport().GetMousePosition();
         var rayOrigin = _camera.ProjectRayOrigin(mousePos);
         var rayDir = _camera.ProjectRayNormal(mousePos);
@@ -764,6 +789,7 @@ public sealed partial class GameMain : Node3D
             _vfx.Spawn(_net.IncomingEvents.Dequeue());
 
         _hasLocalPlayer = localActor is not null;
+        _worldMap.UpdatePlayer(snap.Zone, localActor);
         if (localActor is not null)
         {
             var localGroundY = WorldTerrain.GetActorHeight(localActor.X, localActor.Z, snap.Zone, localActor.IsFlying);
@@ -942,10 +968,10 @@ public sealed partial class GameMain : Node3D
         _coinsLabel = CreateLabel($"铜钱 12   稻谷 0   鲜鱼 0   生计 0/{MortalRules.Tasks.Count}", 13, new Color(0.88f, 0.91f, 0.94f));
         goalBox.AddChild(_coinsLabel);
 
-        // Top-right quick buttons (Zone Switch + 17-Beast Codex)
+        // Top-right quick buttons
         var topRight = new HBoxContainer();
         topRight.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        topRight.OffsetLeft = -360;
+        topRight.OffsetLeft = -410;
         topRight.OffsetRight = -24;
         topRight.OffsetTop = 22;
         topRight.OffsetBottom = 56;
@@ -966,11 +992,26 @@ public sealed partial class GameMain : Node3D
         };
         topRight.AddChild(_codexBtn);
 
+        var mapButton = CreateHudButton("地图 [G]");
+        mapButton.FocusMode = Control.FocusModeEnum.None;
+        mapButton.Pressed += ToggleWorldMap;
+        topRight.AddChild(mapButton);
+
+        _worldMap = new WorldMapPanel(_font, _wilds.AltarSealRune.Position, ToggleWorldMap,
+            destination => _queuedDestination = destination);
+        var minimap = _worldMap.Minimap;
+        layer.AddChild(minimap);
+        minimap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        minimap.OffsetLeft = -190;
+        minimap.OffsetRight = -24;
+        minimap.OffsetTop = 66;
+        minimap.OffsetBottom = 232;
+
         // Top-center floating toast
         _noticeLabel = CreateLabel("", 14, new Color(0.96f, 0.95f, 0.88f));
         _noticeLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         _noticeLabel.OffsetLeft = 360;
-        _noticeLabel.OffsetRight = -370;
+        _noticeLabel.OffsetRight = -420;
         _noticeLabel.OffsetTop = 24;
         _noticeLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _noticeLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -1048,6 +1089,8 @@ public sealed partial class GameMain : Node3D
 
         _codexPanel = new BeastCodexPanel(_font);
         layer.AddChild(_codexPanel.Root);
+
+        layer.AddChild(_worldMap.Root);
 
         // Center Login Overlay
         _loginPanel = CreateInkPanel();

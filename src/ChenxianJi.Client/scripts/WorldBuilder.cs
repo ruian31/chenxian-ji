@@ -216,7 +216,7 @@ public static partial class WorldBuilder
         [(-1f, 16f, 1.15f), (31f, 16f, 1.15f), (37.5f, 16f, 1.4f)],
     ];
 
-    private static float DistanceToRoads(float x, float z)
+    internal static float DistanceToRoads(float x, float z)
     {
         float minD = DistanceToMountainTrail(x, z);
         foreach (var poly in BasinRoadPolylines)
@@ -245,6 +245,45 @@ public static partial class WorldBuilder
         return MathF.Sqrt(dx * dx + dz * dz) - WorldTerrain.MountainTrailHalfWidth;
     }
 
+    internal static float GetBasinTerrainHeight(float x, float z, float waterDist)
+    {
+        float y = WorldTerrain.GetTerrainMeshHeight(x, z);
+
+        // Smooth outer mountain basin rim (only on dry outer land, zero spikes!)
+        if (waterDist > 0.5f)
+        {
+            float edgeX = MathF.Max(0f, MathF.Abs(x) - 86f);
+            float edgeNorth = MathF.Max(0f, -76f - z);
+            float swBlend = Math.Clamp((-36f - x) / 30f, 0f, 1f);
+            swBlend = swBlend * swBlend * (3f - 2f * swBlend);
+            float edgeSouth = swBlend * MathF.Max(0f, z - 72f);
+            float edgeRim = MathF.Sqrt(edgeX * edgeX + edgeNorth * edgeNorth + edgeSouth * edgeSouth);
+            if (edgeRim > 0.1f)
+            {
+                float ridgeNoise = MathF.Sin(x * 0.09f) * MathF.Cos(z * 0.08f) * 1.8f + MathF.Sin((x + z) * 0.05f) * 1.4f;
+                y += MathF.Pow(edgeRim * 0.16f, 1.32f) * 3.4f + MathF.Max(0f, ridgeNoise);
+            }
+
+            // Northeast Waterfall cliff massif & Arch ridge (X >= 56, Z <= -20)
+            if (x >= 55f && z <= -19f)
+            {
+                float cx = Math.Clamp((x - 55f) / 14f, 0f, 1f);
+                float cz = Math.Clamp((-19f - z) / 14f, 0f, 1f);
+                y = MathF.Max(y, 1.2f + cx * cz * 17.5f);
+            }
+
+            // Northwest Waterfall cliff massif (X <= -46, Z <= -48)
+            if (x <= -45f && z <= -47f)
+            {
+                float cx = Math.Clamp((-45f - x) / 14f, 0f, 1f);
+                float cz = Math.Clamp((-47f - z) / 14f, 0f, 1f);
+                y = MathF.Max(y, 1.0f + cx * cz * 18.0f);
+            }
+        }
+
+        return y;
+    }
+
     private static void BuildBasinTerrainMesh(Node3D parent)
     {
         const float minX = -112f, maxX = 112f;
@@ -263,39 +302,7 @@ public static partial class WorldBuilder
             {
                 float z = minZ + r * step;
                 float waterDist = WorldTerrain.SignedWaterDistance(x, z);
-                float y = WorldTerrain.GetTerrainMeshHeight(x, z);
-
-                // Smooth outer mountain basin rim (only on dry outer land, zero spikes!)
-                if (waterDist > 0.5f)
-                {
-                    float edgeX = MathF.Max(0f, MathF.Abs(x) - 86f);
-                    float edgeNorth = MathF.Max(0f, -76f - z);
-                    float swBlend = Math.Clamp((-36f - x) / 30f, 0f, 1f);
-                    swBlend = swBlend * swBlend * (3f - 2f * swBlend);
-                    float edgeSouth = swBlend * MathF.Max(0f, z - 72f);
-                    float edgeRim = MathF.Sqrt(edgeX * edgeX + edgeNorth * edgeNorth + edgeSouth * edgeSouth);
-                    if (edgeRim > 0.1f)
-                    {
-                        float ridgeNoise = MathF.Sin(x * 0.09f) * MathF.Cos(z * 0.08f) * 1.8f + MathF.Sin((x + z) * 0.05f) * 1.4f;
-                        y += MathF.Pow(edgeRim * 0.16f, 1.32f) * 3.4f + MathF.Max(0f, ridgeNoise);
-                    }
-
-                    // Northeast Waterfall cliff massif & Arch ridge (X >= 56, Z <= -20)
-                    if (x >= 55f && z <= -19f)
-                    {
-                        float cx = Math.Clamp((x - 55f) / 14f, 0f, 1f);
-                        float cz = Math.Clamp((-19f - z) / 14f, 0f, 1f);
-                        y = MathF.Max(y, 1.2f + cx * cz * 17.5f);
-                    }
-
-                    // Northwest Waterfall cliff massif (X <= -46, Z <= -48)
-                    if (x <= -45f && z <= -47f)
-                    {
-                        float cx = Math.Clamp((-45f - x) / 14f, 0f, 1f);
-                        float cz = Math.Clamp((-47f - z) / 14f, 0f, 1f);
-                        y = MathF.Max(y, 1.0f + cx * cz * 18.0f);
-                    }
-                }
+                float y = GetBasinTerrainHeight(x, z, waterDist);
 
                 // Compute 4-channel terrain splat weights: R=EarthRoad, G=MeadowGrass, B=ShoreSand, A=StoneCourt
                 float wRoad = 0f, wGrass = 1f, wSand = 0f, wStone = 0f;
