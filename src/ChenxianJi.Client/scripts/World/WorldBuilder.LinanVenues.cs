@@ -121,23 +121,23 @@ public static partial class WorldBuilder
     private static void PlacePastureAnimals(Node3D parent, PastureAnimal.Kind species, Vector2 pen)
     {
         // Separate loops keep animals clear of the posts, trough and neighboring animals.
-        (Vector2 Offset, Vector2 Radius, float Angle, float Activity, float Scale)[] tracks = species switch
+        (Vector2 Offset, Vector2 Radius, float Angle, float Activity, float Scale, Color Coat)[] tracks = species switch
         {
             PastureAnimal.Kind.Chicken =>
             [
-                (new(-1.50f, 0.82f), new(0.56f, 0.92f), 0.45f, 0.45f, 0.83f),
-                (new(0.02f, 1.72f), new(0.48f, 0.87f), 2.35f, 1.65f, 0.72f),
-                (new(1.51f, 0.82f), new(0.49f, 0.92f), 4.75f, 3.60f, 0.78f),
+                (new(-1.50f, 0.82f), new(0.56f, 0.92f), 0.45f, 0.45f, 0.83f, new Color(1.00f, 1.00f, 1.00f)),
+                (new(0.02f, 1.72f), new(0.48f, 0.87f), 2.35f, 1.65f, 0.72f, new Color(1.08f, 1.04f, 0.96f)),
+                (new(1.51f, 0.82f), new(0.49f, 0.92f), 4.75f, 3.60f, 0.78f, new Color(0.92f, 0.84f, 0.78f)),
             ],
             PastureAnimal.Kind.Ox =>
             [
-                (new(-1.12f, 1.26f), new(0.21f, 0.65f), 0.60f, 0.25f, 0.87f),
-                (new(1.16f, 1.28f), new(0.21f, 0.65f), 3.65f, 4.95f, 0.82f),
+                (new(-1.12f, 1.26f), new(0.21f, 0.65f), 0.60f, 0.25f, 0.87f, new Color(1.00f, 1.00f, 1.00f)),
+                (new(1.16f, 1.28f), new(0.21f, 0.65f), 3.65f, 4.95f, 0.82f, new Color(0.84f, 0.78f, 0.73f)),
             ],
             _ =>
             [
-                (new(-1.16f, 1.01f), new(0.42f, 1.11f), 2.76f, 0.80f, 0.90f),
-                (new(1.14f, 0.96f), new(0.37f, 0.92f), 5.42f, 3.94f, 0.76f),
+                (new(-1.16f, 1.01f), new(0.42f, 1.11f), 2.76f, 0.80f, 0.90f, new Color(1.00f, 1.00f, 1.00f)),
+                (new(1.14f, 0.96f), new(0.37f, 0.92f), 5.42f, 3.94f, 0.76f, new Color(0.92f, 0.86f, 0.82f)),
             ],
         };
 
@@ -157,6 +157,7 @@ public static partial class WorldBuilder
                 TrackRadius = track.Radius,
                 StartAngle = track.Angle,
                 ActivityOffset = track.Activity,
+                CoatTint = track.Coat,
             };
             animal.AddChild(model);
             AddShadowDisc(animal, species == PastureAnimal.Kind.Ox ? 2.0f : 1.0f, 0.31f);

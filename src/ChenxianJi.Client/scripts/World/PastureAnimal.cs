@@ -14,10 +14,16 @@ internal sealed partial class PastureAnimal : Node3D
     public Vector2 TrackRadius { get; init; }
     public float StartAngle { get; init; }
     public float ActivityOffset { get; init; }
+    public Color CoatTint { get; init; } = Colors.White;
 
     private Node3D _model = null!;
     private Node3D _head = null!;
     private Node3D _tail = null!;
+    private Node3D? _earLeft;
+    private Node3D? _earRight;
+    private Node3D? _wingLeft;
+    private Node3D? _wingRight;
+    private Vector3 _headRestPos;
     private (Node3D Joint, float Phase)[] _legs = [];
     private Gait _gait;
     private float _angle;
@@ -29,20 +35,26 @@ internal sealed partial class PastureAnimal : Node3D
     {
         _model = GetNode<Node3D>("Model");
         _head = Joint("HeadPivot");
+        _headRestPos = _head.Position;
         _tail = Joint("TailPivot");
+        _earLeft = OptionalJoint("EarLeft");
+        _earRight = OptionalJoint("EarRight");
+        _wingLeft = OptionalJoint("WingLeft");
+        _wingRight = OptionalJoint("WingRight");
         _legs = Species == Kind.Chicken
             ? [(Joint("FrontLeft"), 0f), (Joint("FrontRight"), MathF.PI)]
             : [(Joint("FrontLeft"), 0f), (Joint("FrontRight"), MathF.PI),
                (Joint("HindLeft"), MathF.Tau * 0.75f), (Joint("HindRight"), MathF.Tau * 0.25f)];
         _gait = Species switch
         {
-            Kind.Chicken => new(0.86f, 0.31f, 0.58f, 0.033f, 2.8f, 1.65f),
-            Kind.Ox => new(0.60f, 0.81f, 0.33f, 0.024f, 4.5f, 2.75f),
-            _ => new(0.73f, 0.48f, 0.43f, 0.023f, 3.6f, 2.15f),
+            Kind.Chicken => new(0.86f, 0.31f, 0.56f, 0.028f, 2.8f, 1.85f),
+            Kind.Ox => new(0.58f, 0.82f, 0.31f, 0.022f, 4.6f, 3.05f),
+            _ => new(0.71f, 0.48f, 0.41f, 0.021f, 3.6f, 2.35f),
         };
         _angle = StartAngle;
         _activity = ActivityOffset;
         _age = ActivityOffset;
+        ApplyCoatTint();
         PlaceOnTrack();
     }
 
@@ -71,17 +83,80 @@ internal sealed partial class PastureAnimal : Node3D
             joint.Rotation = new Vector3(MathF.Sin(_stridePhase + phase) * _gait.Swing * poseWeight, 0f, 0f);
 
         var step = MathF.Sin(_stridePhase);
+        var breathRate = Species switch { Kind.Chicken => 4.2f, Kind.Ox => 1.55f, _ => 2.25f };
+        var breath = MathF.Sin(_age * breathRate);
         _model.Position = Vector3.Up * (MathF.Abs(step) * _gait.Bob * poseWeight);
+        _model.Scale = new Vector3(1f + breath * 0.011f, 1f + breath * 0.008f, 1f);
+
+        // Species-characteristic head & foraging motion
         var headTilt = Species switch
         {
-            Kind.Chicken => 1.51f * MathF.Pow(0.5f + 0.5f * MathF.Sin(idleTime * 17f), 4f),
-            Kind.Ox => 1.22f + 0.055f * MathF.Sin(idleTime * 4.2f),
-            _ => 1.02f + 0.11f * MathF.Sin(idleTime * 8f),
+            Kind.Chicken => 1.38f * MathF.Pow(0.5f + 0.5f * MathF.Sin(idleTime * 15.5f), 4f),
+            Kind.Ox => 1.05f + 0.075f * MathF.Sin(idleTime * 3.8f),
+            _ => 0.88f + 0.12f * MathF.Sin(idleTime * 7.2f),
         };
-        var headTurn = Species == Kind.Pig ? 0.19f * MathF.Sin(idleTime * 8f) : 0f;
-        var nod = Species == Kind.Chicken ? 0.19f : 0.10f;
-        _head.Rotation = new Vector3(headTilt * forageBlend + nod * step * poseWeight, headTurn * forageBlend, 0f);
-        _tail.Rotation = new Vector3(0.075f * step * poseWeight, 0.30f * MathF.Sin(_age * (Species == Kind.Ox ? 2.8f : 6.1f)), 0f);
+        var headTurn = Species switch
+        {
+            Kind.Chicken => 0.24f * MathF.Sin(_age * 1.9f) * (1f - forageBlend * 0.65f),
+            Kind.Ox => 0.14f * MathF.Sin(_age * 0.85f) + 0.08f * MathF.Sin(idleTime * 2.6f) * forageBlend,
+            _ => 0.20f * MathF.Sin(idleTime * 6.8f) * forageBlend + 0.09f * MathF.Sin(_age * 1.2f),
+        };
+        var nod = Species == Kind.Chicken ? 0.16f : 0.085f;
+        _head.Rotation = new Vector3(headTilt * forageBlend + nod * step * poseWeight, headTurn, 0f);
+
+        // Authentic avian head-bob forward/back synchronized with each chicken step
+        if (Species == Kind.Chicken)
+            _head.Position = _headRestPos + Vector3.Back * (-0.022f * step * poseWeight);
+
+        var tailFreq = Species == Kind.Ox ? 2.6f : 5.8f;
+        var tailAmp = Species == Kind.Ox ? 0.24f : 0.30f;
+        _tail.Rotation = new Vector3(0.065f * step * poseWeight, tailAmp * MathF.Sin(_age * tailFreq), 0f);
+
+        // Periodic lifelike ear flicks for oxen and pigs
+        if (_earLeft is not null && _earRight is not null)
+        {
+            var flickL = MathF.Pow(MathF.Max(0f, MathF.Sin(_age * 1.15f + 0.4f)), 16f);
+            var flickR = MathF.Pow(MathF.Max(0f, MathF.Sin(_age * 1.15f + 2.3f)), 16f);
+            _earLeft.Rotation = new Vector3(0.06f * step * poseWeight, -0.26f * flickL, 0.22f * flickL);
+            _earRight.Rotation = new Vector3(0.06f * step * poseWeight, 0.26f * flickR, -0.22f * flickR);
+        }
+
+        // Subtle wing settle / occasional brief ruffle for chickens
+        if (_wingLeft is not null && _wingRight is not null)
+        {
+            var ruffle = MathF.Pow(MathF.Max(0f, MathF.Sin(_age * 0.78f + 1.1f)), 24f) * (1f - walkBlend);
+            var flap = 0.04f * MathF.Abs(step) * poseWeight + 0.22f * ruffle * MathF.Sin(_age * 22f);
+            _wingLeft.Rotation = new Vector3(0f, 0f, -flap);
+            _wingRight.Rotation = new Vector3(0f, 0f, flap);
+        }
+    }
+
+    private void ApplyCoatTint()
+    {
+        if (CoatTint == Colors.White) return;
+        var cache = new Dictionary<Material, StandardMaterial3D>();
+        ApplyTintRecursive(_model, cache);
+    }
+
+    private void ApplyTintRecursive(Node node, Dictionary<Material, StandardMaterial3D> cache)
+    {
+        if (node is MeshInstance3D mi && mi.Mesh is not null)
+        {
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                if (mi.GetActiveMaterial(s) is not StandardMaterial3D std) continue;
+                if (!std.ResourceName.StartsWith("Baked_", StringComparison.Ordinal)) continue;
+                if (!cache.TryGetValue(std, out var tinted))
+                {
+                    tinted = (StandardMaterial3D)std.Duplicate();
+                    tinted.AlbedoColor = std.AlbedoColor * CoatTint;
+                    cache[std] = tinted;
+                }
+                mi.SetSurfaceOverrideMaterial(s, tinted);
+            }
+        }
+        foreach (Node child in node.GetChildren())
+            ApplyTintRecursive(child, cache);
     }
 
     private void PlaceOnTrack()
@@ -93,6 +168,9 @@ internal sealed partial class PastureAnimal : Node3D
     }
 
     private Node3D Joint(string name) =>
-        _model.FindChild(name, recursive: true, owned: false) as Node3D
+        OptionalJoint(name)
         ?? throw new InvalidOperationException($"{Species} 模型缺少关节 {name}。");
+
+    private Node3D? OptionalJoint(string name) =>
+        _model.FindChild(name, recursive: true, owned: false) as Node3D;
 }
