@@ -26,14 +26,21 @@
 ## 快速运行与热重启开发
 
 ```bash
-# 1. 终端 A：启动本地权威服务端（监听 127.0.0.1:7777）
-./run-server.sh
-# 或使用改代码自动重启版：
-./watch-server.sh
+# 推荐：一键同时启动服务端 + 客户端，支持改代码/配置自动更新，并自动固定窗口位置不随鼠标乱跳
+./dev.sh
 
-# 2. 终端 B：启动游戏客户端（改代码自动编译重启版用 ./watch-client.sh）
-./run-client.sh
+# 也可显式指定固定显示器 / 工作区 / 浮动几何 / 锁定位置（Hyprland 下自动无焦点静默原地重载）
+./dev.sh --monitor DP-1 --workspace 2
+./dev.sh --float 1280x720+80+60 --workspace 2 --lock
+
+# 如需分开启动：
+./run-server.sh      # 单次启动本地权威服务端（127.0.0.1:7777）
+./watch-server.sh    # 服务端改代码自动重启
+./run-client.sh      # 单次启动客户端
+./watch-client.sh    # 仅客户端热更新（同样带窗口位置固定）
 ```
+
+> `./dev.sh` 运行期间在终端输入指令：按 `Enter` 手动重启客户端、`s` 仅重启服务端（客户端无感自动重连）、`a` 全部重启、`lock` 锁定当前游戏窗口位置、`unlock` 解除锁定、`reset` 重置已保存窗口位置（保存在 `.dev-window.json`）。
 
 ## 操作按键
 
