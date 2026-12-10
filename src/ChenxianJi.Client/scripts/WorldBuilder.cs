@@ -31,7 +31,7 @@ public sealed class SanctuaryVisualRefs
     public required Vector3 RiverFloatRestPos;
 }
 
-public static class WorldBuilder
+public static partial class WorldBuilder
 {
     private static readonly Dictionary<string, PackedScene?> ModelCache = [];
 
@@ -203,15 +203,17 @@ public static class WorldBuilder
     [
         // South Gate Plaza east apron -> Bridge ③ -> Farmland Central Crossroad -> Bridge ④ -> Bamboo Pavilion
         [(0f, -12.8f, 3.2f), (12f, -12.5f, 2.4f), (18f, -10.5f, 2.2f)],
-        [(18f, -1.5f, 2.2f), (19f, 10f, 1.9f), (21f, 22f, 1.9f), (28f, 30f, 1.9f), (32.5f, 33.5f, 2.0f)],
+        [(18f, -1.5f, 2.2f), (21f, -0.2f, 1.0f), (21f, 19.5f, 1.0f), (20.3f, 23f, 1.05f),
+            (20.3f, 26f, 1.05f), (21f, 32f, 1.1f), (28.5f, 32f, 1.1f), (32.5f, 33.5f, 2.0f)],
         [(39.5f, 40.5f, 2.0f), (49f, 45f, 1.8f), (59f, 48f, 2.0f)],
         // Bridge ② South Exit -> Lakeside Main Road -> Tea Shelter -> South Slope Hamlet -> SW Mountain Stairs
-        [(-24f, 28.5f, 2.2f), (-15f, 28.0f, 2.0f), (-8f, 23.0f, 2.0f), (-2f, 12.0f, 1.9f), (4f, 2.0f, 1.9f), (18f, -1.5f, 2.0f)],
+        [(-24f, 28.5f, 2.2f), (-15f, 28f, 2f), (-8f, 23f, 2f), (-1f, 16f, 1.3f),
+            (-0.5f, 1f, 1.3f), (2.2f, -0.3f, 1.15f), (15.6f, -0.3f, 1.15f), (18f, -1.5f, 2.2f)],
         [(-15f, 28.0f, 2.0f), (-13f, 38.0f, 2.0f), (-16f, 49.0f, 2.2f), (-26f, 51.5f, 2.0f)],
         // South Slope Hamlet -> South Creek Bay Fishing Shore
         [(-14f, 51.0f, 1.8f), (-2f, 53.0f, 1.7f), (10.5f, 53.5f, 1.9f)],
         // Farmland East-West Crosspath -> Waterwheel Mill
-        [(-2f, 12.0f, 1.6f), (12f, 13.5f, 1.6f), (26f, 15.0f, 1.6f), (37.5f, 16.0f, 1.8f)],
+        [(-1f, 16f, 1.15f), (31f, 16f, 1.15f), (37.5f, 16f, 1.4f)],
     ];
 
     private static float DistanceToRoads(float x, float z)
@@ -1051,137 +1053,12 @@ public static class WorldBuilder
         Vector3 PondCenter)
         BuildFarmlandWaterwheelAndSouthBay(Node3D parent, ShaderMaterial waterMat, SystemFont font)
     {
-        // Interactive Farm Plot (南畦稻田 at (6, 12))
-        var farmSite = MortalRules.Sites.First(s => s.Id == "farm");
-        float fy = Gy(farmSite.X, farmSite.Z);
-        var (riceSprouts, riceMature) = BuildInteractiveRiceField(parent, new Vector3(farmSite.X, fy, farmSite.Z));
-
-        // Richly sculpted terraced paddies with textured soil, flooded water sheen, wooden fences,
-        // thatched farmer shelters, AND thousands of 3D MultiMesh swaying rice stalks & emerald shoots!
-        var bundMat = ArtKit.CreateEarthPathMat(new Vector2(2.8f, 2.2f));
-        var soilMat = ArtKit.CreateSoilFurrowMat(new Vector2(3.6f, 2.6f));
+        var (riceSprouts, riceMature) = BuildFarmPlots(parent);
         var fenceWoodMat = MakeMat(new Color(0.46f, 0.34f, 0.22f), 0.88f);
         var strawMat = MakeMat(new Color(0.82f, 0.68f, 0.32f), 0.92f);
-        var paddySheenMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.22f, 0.48f, 0.44f, 0.46f),
-            Roughness = 0.12f,
-            Metallic = 0.10f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        };
-
-        // 0 = lush green rice shoots (flooded paddy), 1 = vibrant golden ripe rice, 2 = dark-soil vegetable rows
-        (float x, float z, float w, float d, float yaw, int style)[] plots =
-        [
-            (7.0f,  4.2f,  9.2f, 5.8f,  0.07f, 0),
-            (17.5f, 4.5f,  9.6f, 6.0f, -0.05f, 1),
-            (28.5f, 3.8f,  9.8f, 6.2f,  0.06f, 0),
-            (16.8f, 11.8f, 9.4f, 5.8f,  0.04f, 1),
-            (28.0f, 11.5f, 9.6f, 6.2f, -0.06f, 2),
-            (36.0f, 9.2f,  6.8f, 5.2f,  0.12f, 1),
-            (4.8f,  21.5f, 8.8f, 6.4f, -0.05f, 1),
-            (29.0f, 20.5f, 9.4f, 6.2f,  0.05f, 0),
-            (36.2f, 23.2f, 6.8f, 5.4f, -0.10f, 1),
-            (4.5f,  30.2f, 9.4f, 6.4f,  0.06f, 2),
-            (26.5f, 29.8f, 8.8f, 6.2f, -0.08f, 1),
-            (4.0f,  38.8f, 8.8f, 5.8f, -0.04f, 1),
-            (15.2f, 38.0f, 9.0f, 5.8f,  0.05f, 0),
-            // East bank paddies across the creek (northeast of Bamboo Grove!)
-            (55.5f, 3.5f,  9.2f, 6.2f,  0.10f, 1),
-            (56.5f, 13.0f, 9.4f, 6.4f, -0.08f, 0),
-            (56.0f, 22.5f, 8.8f, 5.8f,  0.06f, 1),
-        ];
-
-        var goldTransforms = new List<Transform3D>(4096);
-        var greenTransforms = new List<Transform3D>(4096);
-        var vegTransforms = new List<Transform3D>(1024);
-        var rng = new Random(2026);
-
-        // Recessed paddy bed floor (warm golden stubble for ripe rice, wet dark soil + water sheen for emerald rice, tilled soil for veggies)
-        var goldBedMat = MakeMat(new Color(0.56f, 0.44f, 0.16f), 0.90f);
-        var greenBedMat = MakeMat(new Color(0.20f, 0.34f, 0.14f), 0.72f);
-
-        foreach (var (px, pz, w, d, yaw, style) in plots)
-        {
-            float py = Gy(px, pz);
-            var g = new Node3D { Position = new Vector3(px, py, pz), Rotation = new Vector3(0, yaw, 0) };
-            parent.AddChild(g);
-
-            // Sculpted raised earthen bund border (4 separate perimeter berms so interior sits recessed like real terraced paddies!)
-            float rimH = 0.24f, rimT = 0.42f;
-            AddBox(g, new Vector3(0, rimH * 0.5f, -d * 0.5f), new Vector3(w + rimT, rimH, rimT), bundMat);
-            AddBox(g, new Vector3(0, rimH * 0.5f,  d * 0.5f), new Vector3(w + rimT, rimH, rimT), bundMat);
-            AddBox(g, new Vector3(-w * 0.5f, rimH * 0.5f, 0), new Vector3(rimT, rimH, d + rimT), bundMat);
-            AddBox(g, new Vector3( w * 0.5f, rimH * 0.5f, 0), new Vector3(rimT, rimH, d + rimT), bundMat);
-
-            // Recessed paddy bed floor
-            var bedMat = style == 1 ? goldBedMat : (style == 0 ? greenBedMat : soilMat);
-            AddBox(g, new Vector3(0, 0.06f, 0), new Vector3(w - 0.1f, 0.08f, d - 0.1f), bedMat);
-            if (style == 0)
-            {
-                AddWaterPlane(g, new Vector3(0, 0.125f, 0), new Vector2(w - 0.25f, d - 0.25f), paddySheenMat);
-            }
-
-            // Populate lush velvety 3D crop sheaves (dense overlapping arched stalks -> zero spiky sparse gaps!)
-            float cosY = MathF.Cos(yaw), sinY = MathF.Sin(yaw);
-            float spacingX = style == 2 ? 0.74f : 0.48f;
-            float spacingZ = style == 2 ? 0.88f : 0.46f;
-            int cols = Math.Max(4, (int)((w - 0.6f) / spacingX));
-            int rows = Math.Max(4, (int)((d - 0.6f) / spacingZ));
-
-            for (int r = 0; r < rows; r++)
-            {
-                float lz = -d * 0.5f + 0.42f + (d - 0.84f) * (r / (float)Math.Max(1, rows - 1));
-                if (style == 2)
-                {
-                    AddBox(g, new Vector3(0, 0.14f, lz), new Vector3(w - 0.65f, 0.15f, 0.46f), soilMat);
-                }
-                for (int c = 0; c < cols; c++)
-                {
-                    float lx = -w * 0.5f + 0.42f + (w - 0.84f) * (c / (float)Math.Max(1, cols - 1));
-                    lx += (float)(rng.NextDouble() - 0.5) * 0.16f;
-                    float lzj = lz + (float)(rng.NextDouble() - 0.5) * 0.14f;
-
-                    float wx = px + lx * cosY + lzj * sinY;
-                    float wz = pz - lx * sinY + lzj * cosY;
-                    if (WorldTerrain.SignedWaterDistance(wx, wz) < 1.25f) continue;
-
-                    float sc = 0.88f + (float)rng.NextDouble() * 0.34f;
-                    float rotY = (float)(rng.NextDouble() * MathF.PI * 2f);
-                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.12f, rotY, (float)(rng.NextDouble() - 0.5) * 0.12f))
-                                     .Scaled(new Vector3(sc, sc * (style == 1 ? 1.12f : 0.90f), sc));
-                    float cyY = py + (style == 2 ? 0.24f : 0.10f);
-                    var xf = new Transform3D(basis, new Vector3(wx, cyY, wz));
-
-                    if (style == 1) goldTransforms.Add(xf);
-                    else if (style == 0) greenTransforms.Add(xf);
-                    else vegTransforms.Add(xf);
-                }
-            }
-
-            // Rustic low wooden fence posts along one edge of select plots
-            if (style != 2 && (int)MathF.Abs(px) % 2 == 0)
-            {
-                int posts = Math.Max(3, (int)(w / 1.8f));
-                for (int i = 0; i <= posts; i++)
-                {
-                    float fx = -w * 0.5f + w * (i / (float)posts);
-                    AddCylinder(g, new Vector3(fx, 0.44f, d * 0.5f + 0.15f), 0.045f, 0.72f, fenceWoodMat, segments: 6);
-                }
-                AddBox(g, new Vector3(0, 0.56f, d * 0.5f + 0.15f), new Vector3(w, 0.06f, 0.07f), fenceWoodMat);
-            }
-        }
-
-        // Render dense velvety drooping rice sheaves & leafy vegetables in 3 ultra-fast MultiMeshInstance3D draw calls!
-        AddCropMultiMesh(parent, "GoldenRiceMultiMesh", BuildArchedSheafMesh(0.42f, 0.76f, droop: 0.28f),
-            ArtKit.CreateFoliageMat(new Color(0.76f, 0.56f, 0.14f), new Color(1.00f, 0.88f, 0.34f), windStrength: 0.075f), goldTransforms);
-        AddCropMultiMesh(parent, "EmeraldPaddyMultiMesh", BuildArchedSheafMesh(0.36f, 0.56f, droop: 0.18f),
-            ArtKit.CreateFoliageMat(new Color(0.20f, 0.48f, 0.14f), new Color(0.56f, 0.82f, 0.26f), windStrength: 0.055f), greenTransforms);
-        AddCropMultiMesh(parent, "VegetableMultiMesh", new SphereMesh { Radius = 0.25f, Height = 0.28f, RadialSegments = 8, Rings = 5 },
-            MakeMat(new Color(0.22f, 0.54f, 0.20f), 0.78f), vegTransforms);
 
         // Rustic Thatched Field Shelters (2田间茅草凉棚) & Golden Haystacks tucked along farmland paths!
-        foreach (var (sx, sz, yaw) in new[] { (11.5f, 33.5f, 0.25f), (33.0f, 27.5f, -0.45f) })
+        foreach (var (sx, sz, yaw) in new[] { (-1.2f, 35.0f, 0.25f), (34.5f, 28.5f, -0.45f) })
         {
             var sh = new Node3D { Position = new Vector3(sx, Gy(sx, sz), sz), Rotation = new Vector3(0, yaw, 0) };
             parent.AddChild(sh);
@@ -1190,7 +1067,7 @@ public static class WorldBuilder
             AddCone(sh, new Vector3(0, 2.38f, 0), 2.05f, 1.05f, strawMat);
             AddBox(sh, new Vector3(0, 0.35f, 0), new Vector3(1.4f, 0.12f, 0.55f), fenceWoodMat);
         }
-        foreach (var (hx, hz, hs) in new[] { (10.5f, 20.5f, 1.0f), (11.8f, 22.0f, 0.85f), (24.5f, 21.0f, 0.95f), (-10.5f, 46.5f, 1.05f) })
+        foreach (var (hx, hz, hs) in new[] { (11.2f, 19.5f, 1.0f), (11.6f, 21.4f, 0.85f), (26.5f, 24.0f, 0.95f), (-10.5f, 46.5f, 1.05f) })
         {
             float hy = Gy(hx, hz);
             AddCylinder(parent, new Vector3(hx, hy + 0.42f * hs, hz), 0.70f * hs, 0.84f * hs, strawMat, segments: 10);
@@ -1332,6 +1209,7 @@ public static class WorldBuilder
 
                 float jx = x + (float)(rng.NextDouble() - 0.5) * 1.5f;
                 float jz = z + (float)(rng.NextDouble() - 0.5) * 1.5f;
+                if (IsNearFarmPlot(jx, jz)) continue;
                 if (DistanceToMountainTrail(jx, jz) < 0.22f) continue;
                 float y = WorldTerrain.GetTerrainMeshHeight(jx, jz);
                 if (y > 9.0f) continue;
@@ -1600,36 +1478,6 @@ public static class WorldBuilder
             node.AddChild(mesh);
             AddSign(node, new Vector3(0, 2.32f, 0), $"{res.Name} · {res.Role}", new Color(1.0f, 0.94f, 0.78f), font, fontSize: 24);
         }
-    }
-
-    private static (Node3D Sprouts, Node3D Mature) BuildInteractiveRiceField(Node3D parent, Vector3 pos)
-    {
-        var g = new Node3D { Position = pos };
-        parent.AddChild(g);
-        var ridgeMat = MakeMat(new Color(0.54f, 0.46f, 0.34f), 0.92f);
-        var soilMat = ArtKit.CreateSoilFurrowMat(new Vector2(3.0f, 2.4f));
-        AddBox(g, new Vector3(0, 0.06f, 0), new Vector3(8.6f, 0.14f, 6.2f), ridgeMat);
-        AddBox(g, new Vector3(0, 0.11f, 0), new Vector3(7.9f, 0.08f, 5.5f), soilMat);
-
-        var sprouts = new Node3D { Visible = false };
-        var mature = new Node3D { Visible = false };
-        g.AddChild(sprouts);
-        g.AddChild(mature);
-
-        var sproutMat = ArtKit.CreateFoliageMat(new Color(0.34f, 0.64f, 0.26f), new Color(0.56f, 0.82f, 0.34f), windStrength: 0.05f);
-        var matureMat = ArtKit.CreateFoliageMat(new Color(0.88f, 0.72f, 0.24f), new Color(1.0f, 0.88f, 0.38f), windStrength: 0.07f);
-
-        for (int c = -3; c <= 3; c++)
-        {
-            for (int r = -2; r <= 2; r++)
-            {
-                var px = c * 1.02f;
-                var pz = r * 0.95f;
-                AddCone(sprouts, new Vector3(px, 0.34f, pz), 0.16f, 0.46f, sproutMat);
-                AddCone(mature, new Vector3(px, 0.56f, pz), 0.22f, 0.88f, matureMat);
-            }
-        }
-        return (sprouts, mature);
     }
 
     private static Node3D PlaceBlenderAsset(Node3D parent, string stem, Vector3 pos, float yaw, Vector3 scale)
