@@ -138,7 +138,8 @@ public sealed class NetClient : IDisposable
     {
         if (_serverPeer is not { ConnectionState: ConnectionState.Connected }) return;
         var bytes = WirePacket.Encode(WirePacket.TypeInput, input);
-        var method = input.Action == ActionKind.None ? DeliveryMethod.Unreliable : DeliveryMethod.ReliableOrdered;
+        var reliable = input.Action != ActionKind.None || input.Destination is not null || input.StopMoving;
+        var method = reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable;
         _serverPeer.Send(bytes, method);
     }
 

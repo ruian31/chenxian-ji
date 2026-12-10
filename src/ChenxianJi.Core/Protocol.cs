@@ -21,6 +21,8 @@ public sealed class ClientJoinMessage
     public string Name { get; set; } = "无名散修";
 }
 
+public readonly record struct MoveDestination(float X, float Z, ZoneId Zone);
+
 public sealed class ClientInputMessage
 {
     [JsonPropertyName("mx")] public float MoveX { get; set; }
@@ -29,6 +31,8 @@ public sealed class ClientInputMessage
     [JsonPropertyName("az")] public float AimZ { get; set; } = 1f;
     [JsonPropertyName("el")] public ElementType Element { get; set; } = ElementType.Frost;
     [JsonPropertyName("ac")] public ActionKind Action { get; set; } = ActionKind.None;
+    [JsonPropertyName("to")] public MoveDestination? Destination { get; set; }
+    [JsonPropertyName("stop")] public bool StopMoving { get; set; }
 }
 
 public sealed class ClientMortalActionMessage

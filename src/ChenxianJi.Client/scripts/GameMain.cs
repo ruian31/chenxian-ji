@@ -52,6 +52,8 @@ public sealed partial class GameMain : Node3D
     private ZoneId _activeZone = ZoneId.Sanctuary;
     private ElementType _selectedElement = ElementType.Frost;
     private ActionKind _queuedAction = ActionKind.None;
+    private MoveDestination? _queuedDestination;
+    private bool _wasModalOpen;
     private float _inputSendAccum;
     private float _animTime;
     private float _orthoSize = 22.0f;
@@ -242,18 +244,22 @@ public sealed partial class GameMain : Node3D
         }
         else if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Right)
+            if (mb.ButtonIndex == MouseButton.Middle)
             {
                 _isDraggingCamera = mb.Pressed && !IsAnyModalOpen();
             }
             else if (mb.Pressed)
             {
-                if (mb.ButtonIndex == MouseButton.WheelUp)
+                if (mb.ButtonIndex == MouseButton.Right && _hasLocalPlayer && !IsAnyModalOpen())
+                {
+                    if (TryPickMoveDestination(mb.Position, out var destination))
+                        _queuedDestination = destination;
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (mb.ButtonIndex == MouseButton.WheelUp)
                     _orthoSize = Math.Clamp(_orthoSize - 2.0f, 13.5f, 96.0f);
                 else if (mb.ButtonIndex == MouseButton.WheelDown)
                     _orthoSize = Math.Clamp(_orthoSize + 2.0f, 13.5f, 96.0f);
-                else if (mb.ButtonIndex == MouseButton.Middle && !IsAnyModalOpen())
-                    ResetCameraOrbit();
                 else if (mb.ButtonIndex == MouseButton.Left && !IsAnyModalOpen())
                     _queuedAction = ActionKind.SwordSlash;
             }
@@ -321,6 +327,7 @@ public sealed partial class GameMain : Node3D
         var dt = (float)delta;
         _animTime += dt;
         _net.Poll();
+        _isDraggingCamera &= Input.IsMouseButtonPressed(MouseButton.Middle) && !IsAnyModalOpen();
         AnimateWorld(dt);
 
         if (_loginPanel.Visible)
@@ -352,6 +359,9 @@ public sealed partial class GameMain : Node3D
         {
             _loginPanel.Visible = true;
             _aimReticle.Visible = false;
+            _hasLocalPlayer = false;
+            _queuedDestination = null;
+            _wasModalOpen = false;
             _mortalPanel.Close();
             _codexPanel.Close();
             _loginStatus.Text = _net.StatusText;
@@ -368,7 +378,8 @@ public sealed partial class GameMain : Node3D
         UpdateMouseAim();
 
         _inputSendAccum += dt;
-        if (_net.IsConnected && _net.LocalPlayerId > 0 && (_inputSendAccum >= 1f / 30f || _queuedAction != ActionKind.None))
+        if (_net.IsConnected && _net.LocalPlayerId > 0
+            && (_inputSendAccum >= 1f / 30f || _queuedAction != ActionKind.None || _queuedDestination is not null))
         {
             _inputSendAccum = 0f;
             SendCurrentInput();
@@ -415,6 +426,7 @@ public sealed partial class GameMain : Node3D
     {
         if (_activeZone == zone) return;
         _activeZone = zone;
+        _queuedDestination = null;
         var inWilds = zone == ZoneId.Wilds;
         _sanctuary.Root.Visible = !inWilds;
         _wilds.Root.Visible = inWilds;
@@ -512,6 +524,57 @@ public sealed partial class GameMain : Node3D
         _sanctuary.FishingRipple.Visible = state.LineInWater;
         _sanctuary.RiverFishingFloat.Visible = state.RiverLineInWater;
         _sanctuary.RiverFishingRipple.Visible = state.RiverLineInWater;
+    }
+
+    private bool TryPickMoveDestination(Vector2 screenPosition, out MoveDestination destination)
+    {
+        destination = default;
+        var origin = _camera.ProjectRayOrigin(screenPosition);
+        var direction = _camera.ProjectRayNormal(screenPosition);
+        if (direction.Y >= -0.001f) return false;
+
+        if (_activeZone == ZoneId.Wilds)
+        {
+            var groundDistance = -origin.Y / direction.Y;
+            if (groundDistance < 0f || groundDistance > _camera.Far) return false;
+            var ground = origin + direction * groundDistance;
+            destination = new MoveDestination(ground.X, ground.Z, _activeZone);
+            return true;
+        }
+
+        // Find the first surface along the ray, then refine the hit on slopes and bridge decks.
+        var limit = MathF.Min(_camera.Far, (origin.Y - WorldTerrain.WaterLevel) / -direction.Y);
+        var previous = 0f;
+        for (var distance = MathF.Min(0.5f, limit); distance > previous; distance = MathF.Min(distance + 0.5f, limit))
+        {
+            if (IsBelowMoveSurface(origin + direction * distance))
+            {
+                var low = previous;
+                var high = distance;
+                for (int i = 0; i < 9; i++)
+                {
+                    var midpoint = (low + high) * 0.5f;
+                    if (IsBelowMoveSurface(origin + direction * midpoint)) high = midpoint;
+                    else low = midpoint;
+                }
+                var hit = origin + direction * high;
+                destination = new MoveDestination(hit.X, hit.Z, _activeZone);
+                return true;
+            }
+            previous = distance;
+        }
+        return false;
+    }
+
+    private static bool IsBelowMoveSurface(Vector3 point)
+    {
+        if (WorldTerrain.IsOnBridge(point.X, point.Z) || WorldTerrain.IsOnPier(point.X, point.Z))
+            return point.Y <= WorldTerrain.GetGroundHeight(point.X, point.Z);
+
+        var height = MathF.Max(WorldTerrain.WaterLevel, WorldTerrain.GetTerrainMeshHeight(point.X, point.Z));
+        if (point.X <= WorldTerrain.MountainTrailStartX && point.Z >= 44f && height > WorldTerrain.WaterLevel)
+            height = MathF.Max(height, WorldTerrain.GetGroundHeight(point.X, point.Z));
+        return point.Y <= height;
     }
 
     private void UpdateMouseAim()
@@ -615,7 +678,8 @@ public sealed partial class GameMain : Node3D
     {
         var rawX = 0f;
         var rawY = 0f;
-        if (!IsAnyModalOpen())
+        var modalOpen = IsAnyModalOpen();
+        if (!modalOpen)
         {
             if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) rawX -= 1f;
             if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) rawX += 1f;
@@ -639,6 +703,10 @@ public sealed partial class GameMain : Node3D
 
         var action = _queuedAction;
         _queuedAction = ActionKind.None;
+        var destination = modalOpen ? null : _queuedDestination;
+        _queuedDestination = null;
+        var stopMoving = modalOpen && !_wasModalOpen;
+        _wasModalOpen = modalOpen;
 
         _net.SendInput(new ClientInputMessage
         {
@@ -648,6 +716,8 @@ public sealed partial class GameMain : Node3D
             AimZ = MathF.Round(_lastAim.Y, 2),
             Element = _selectedElement,
             Action = action,
+            Destination = destination,
+            StopMoving = stopMoving,
         });
     }
 
@@ -690,11 +760,11 @@ public sealed partial class GameMain : Node3D
         while (_net.IncomingEvents.Count > 0)
             _vfx.Spawn(_net.IncomingEvents.Dequeue());
 
+        _hasLocalPlayer = localActor is not null;
         if (localActor is not null)
         {
             var localGroundY = WorldTerrain.GetGroundHeight(localActor.X, localActor.Z, snap.Zone);
             _localPlayerPos = new Vector3(localActor.X, localGroundY, localActor.Z);
-            _hasLocalPlayer = true;
             if (_camOverride is null)
             {
                 var lead = new Vector3(-MathF.Sin(_camYaw), 0f, -MathF.Cos(_camYaw)) * 0.9f;
@@ -952,7 +1022,7 @@ public sealed partial class GameMain : Node3D
         _elementLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         rightHints.AddChild(_elementLabel);
 
-        var keyHint = CreateLabel("WASD 移动 · 右键转镜头 · C 回正 · F 交互 · 滚轮缩放", 12, new Color(0.88f, 0.90f, 0.94f));
+        var keyHint = CreateLabel("右键寻路 · WASD 移动 · 中键拖动镜头 · F 交互", 12, new Color(0.88f, 0.90f, 0.94f));
         keyHint.HorizontalAlignment = HorizontalAlignment.Right;
         keyHint.AddThemeConstantOverride("outline_size", 4);
         keyHint.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));

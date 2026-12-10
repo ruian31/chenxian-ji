@@ -280,11 +280,51 @@ public static class WorldCollisions
     public static (float X, float Z) ResolvePosition(float x, float z, float radius = PlayerRadius)
         => ResolvePosition(x, z, ZoneId.Sanctuary, radius);
 
+    internal static (float HalfX, float MinZ, float MaxZ) GetBounds(ZoneId zone) =>
+        zone == ZoneId.Wilds
+            ? (CombatRules.WildsHalfExtentX, CombatRules.WildsMinZ, CombatRules.WildsMaxZ)
+            : (CombatRules.WorldHalfExtentX, CombatRules.WorldMinZ, CombatRules.WorldMaxZ);
+
+    internal static bool IsWalkable(float x, float z, ZoneId zone)
+    {
+        // Points returned by the collision resolver can be just inside a collider due to rounding.
+        const float radius = PlayerRadius - 0.001f;
+        var (halfX, minZ, maxZ) = GetBounds(zone);
+        if (!float.IsFinite(x) || !float.IsFinite(z)
+            || MathF.Abs(x) > halfX - radius || z < minZ + radius || z > maxZ - radius)
+            return false;
+
+        if (zone != ZoneId.Wilds)
+        {
+            foreach (var box in Boxes)
+            {
+                var (dx, dz) = OffsetFromBox(x, z, box);
+                if (dx * dx + dz * dz < radius * radius) return false;
+            }
+        }
+
+        foreach (var circle in zone == ZoneId.Wilds ? WildsCircles : Circles)
+        {
+            var dx = x - circle.X;
+            var dz = z - circle.Z;
+            var clearance = radius + circle.Radius;
+            if (dx * dx + dz * dz < clearance * clearance) return false;
+        }
+
+        return zone != ZoneId.Sanctuary || CanCrossWater(x, z)
+            || WorldTerrain.SignedWaterDistance(x, z) >= radius;
+    }
+
+    private static (float X, float Z) OffsetFromBox(float x, float z, BoxCollider2D box) =>
+        (x - Math.Clamp(x, box.CenterX - box.HalfX, box.CenterX + box.HalfX),
+         z - Math.Clamp(z, box.CenterZ - box.HalfZ, box.CenterZ + box.HalfZ));
+
+    private static bool CanCrossWater(float x, float z) =>
+        WorldTerrain.IsOnBridge(x, z) || WorldTerrain.IsOnPier(x, z);
+
     public static (float X, float Z) ResolvePosition(float x, float z, ZoneId zone, float radius = PlayerRadius)
     {
-        var halfX = zone == ZoneId.Wilds ? CombatRules.WildsHalfExtentX : CombatRules.WorldHalfExtentX;
-        var minZ = zone == ZoneId.Wilds ? CombatRules.WildsMinZ : CombatRules.WorldMinZ;
-        var maxZ = zone == ZoneId.Wilds ? CombatRules.WildsMaxZ : CombatRules.WorldMaxZ;
+        var (halfX, minZ, maxZ) = GetBounds(zone);
 
         x = Math.Clamp(x, -halfX + radius, halfX - radius);
         z = Math.Clamp(z, minZ + radius, maxZ - radius);
@@ -296,10 +336,7 @@ public static class WorldCollisions
         {
             foreach (var b in boxes)
             {
-                var closestX = Math.Clamp(x, b.CenterX - b.HalfX, b.CenterX + b.HalfX);
-                var closestZ = Math.Clamp(z, b.CenterZ - b.HalfZ, b.CenterZ + b.HalfZ);
-                var dx = x - closestX;
-                var dz = z - closestZ;
+                var (dx, dz) = OffsetFromBox(x, z, b);
                 var distSq = dx * dx + dz * dz;
 
                 if (distSq < radius * radius)
@@ -345,7 +382,7 @@ public static class WorldCollisions
                 }
             }
             // Smooth SDF shoreline water collision (open on all 4 bridges and 3 wooden piers!)
-            if (zone == ZoneId.Sanctuary && !WorldTerrain.IsOnBridge(x, z) && !WorldTerrain.IsOnPier(x, z))
+            if (zone == ZoneId.Sanctuary && !CanCrossWater(x, z))
             {
                 var waterDist = WorldTerrain.SignedWaterDistance(x, z);
                 if (waterDist < radius)

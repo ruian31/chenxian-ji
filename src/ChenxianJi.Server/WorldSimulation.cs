@@ -1,3 +1,4 @@
+using System.Numerics;
 using ChenxianJi.Core;
 
 namespace ChenxianJi.Server;
@@ -90,6 +91,9 @@ public sealed class ActorState
 
     public ClientInputMessage LastInput { get; set; } = new();
     public Queue<ActionKind> PendingActions { get; } = new();
+    internal Vector2? PendingDestination { get; set; }
+    internal Queue<Vector2>? MovePath { get; set; }
+    internal float BlockedMoveTime { get; set; }
 
     private static float Round2(float v) => MathF.Round(v, 2);
 
@@ -159,6 +163,8 @@ public sealed class WorldSimulation
 {
     private readonly Dictionary<int, ActorState> _actors = [];
     private readonly List<CombatEffectEvent> _frameEvents = [];
+    private readonly WorldPathfinder _sanctuaryPathfinder = new(ZoneId.Sanctuary);
+    private readonly WorldPathfinder _wildsPathfinder = new(ZoneId.Wilds);
     private readonly Random _rng = new();
     private int _nextActorId = 100;
     private int _nextEventId = 1;
@@ -378,6 +384,14 @@ public sealed class WorldSimulation
     {
         if (!_actors.TryGetValue(actorId, out var actor)) return;
         actor.LastInput = input;
+        if (input.StopMoving || input.MoveX != 0f || input.MoveZ != 0f)
+        {
+            CancelPlayerPath(actor);
+        }
+        else if (input.Destination is { } target && target.Zone == actor.Zone)
+        {
+            actor.PendingDestination = new Vector2(target.X, target.Z);
+        }
         actor.Element = input.Element == ElementType.None ? ElementType.Frost : input.Element;
         if (input.Action != ActionKind.None && actor.PendingActions.Count < 6)
         {
@@ -930,6 +944,7 @@ public sealed class WorldSimulation
         if (player.Hp <= 0)
         {
             // Safe retreat to zone portal with half HP so testing/combat never dead-ends
+            CancelPlayerPath(player);
             player.Hp = Math.Max(20, player.MaxHp / 2);
             player.Spirit = player.MaxSpirit;
             player.BurnTimer = 0f;
@@ -1004,17 +1019,36 @@ public sealed class WorldSimulation
         var dirX = actor.DodgeTimer > 0f ? (moveLen > 0.1f ? moveX : actor.FacingX) : moveX;
         var dirZ = actor.DodgeTimer > 0f ? (moveLen > 0.1f ? moveZ : actor.FacingZ) : moveZ;
 
-        var nextX = actor.X + dirX * speed * dt;
-        var nextZ = actor.Z + dirZ * speed * dt;
-        (actor.X, actor.Z) = WorldCollisions.ResolvePosition(nextX, nextZ, actor.Zone);
-        actor.Stage = moveLen > 0.05f ? ActorStage.Walk : ActorStage.Idle;
+        var position = new Vector2(actor.X, actor.Z);
+        var nextPosition = position + new Vector2(dirX, dirZ) * speed * dt;
+        var walking = moveLen > 0.05f;
+
+        if (actor.DodgeTimer <= 0f && actor.PendingDestination is { } destination)
+            StartPlayerPath(actor, destination);
+
+        var path = actor.DodgeTimer <= 0f ? actor.MovePath : null;
+        if (path is { Count: > 0 })
+        {
+            var waypoint = path.Peek();
+            var delta = waypoint - position;
+            var distance = delta.Length();
+            nextPosition = distance <= speed * dt ? waypoint : position + delta * (speed * dt / distance);
+            walking = distance > 0.01f;
+            if (walking && actor.PendingActions.Count == 0)
+            {
+                actor.FacingX = delta.X / distance;
+                actor.FacingZ = delta.Y / distance;
+            }
+        }
+
+        (actor.X, actor.Z) = WorldCollisions.ResolvePosition(nextPosition.X, nextPosition.Y, actor.Zone);
+        actor.Stage = walking ? ActorStage.Walk : ActorStage.Idle;
 
         // Keep players from clipping through living sparring dummy or living beasts
         foreach (var other in _actors.Values)
         {
-            if (other.Zone != actor.Zone || other.Hp <= 0) continue;
-            if (!other.IsDummy && !other.IsBeast) continue;
-            var otherRadius = other.IsBeast ? other.BeastDef!.Radius : 0.85f;
+            if (!BlocksPlayerMovement(other, actor.Zone)) continue;
+            var otherRadius = MovementObstacleRadius(other);
             var dx = actor.X - other.X;
             var dz = actor.Z - other.Z;
             var minDist = WorldCollisions.PlayerRadius + otherRadius;
@@ -1027,6 +1061,26 @@ public sealed class WorldSimulation
             }
         }
 
+        if (path is { Count: > 0 })
+        {
+            (actor.X, actor.Z) = WorldCollisions.ResolvePosition(actor.X, actor.Z, actor.Zone);
+            var actualPosition = new Vector2(actor.X, actor.Z);
+            if (Vector2.DistanceSquared(actualPosition, path.Peek()) <= 0.0125f * 0.0125f)
+            {
+                path.Dequeue();
+                actor.BlockedMoveTime = 0f;
+                if (path.Count == 0) actor.MovePath = null;
+            }
+            else
+            {
+                // Replan after a sustained obstruction, such as a beast crossing a waypoint.
+                actor.BlockedMoveTime = Vector2.DistanceSquared(actualPosition, nextPosition) > 0.0125f * 0.0125f
+                    ? actor.BlockedMoveTime + dt
+                    : 0f;
+                if (actor.BlockedMoveTime >= 0.25f) StartPlayerPath(actor, path.Last());
+            }
+        }
+
         while (actor.PendingActions.Count > 0)
         {
             var action = actor.PendingActions.Dequeue();
@@ -1034,11 +1088,35 @@ public sealed class WorldSimulation
         }
     }
 
+    private static bool BlocksPlayerMovement(ActorState other, ZoneId zone) =>
+        other.Zone == zone && other.Hp > 0 && (other.IsDummy || other.IsBeast);
+
+    private static float MovementObstacleRadius(ActorState actor) => actor.BeastDef?.Radius ?? 0.85f;
+
+    private static void CancelPlayerPath(ActorState actor)
+    {
+        actor.PendingDestination = null;
+        actor.MovePath = null;
+        actor.BlockedMoveTime = 0f;
+    }
+
+    private void StartPlayerPath(ActorState actor, Vector2 destination)
+    {
+        CancelPlayerPath(actor);
+        var obstacles = _actors.Values
+            .Where(other => BlocksPlayerMovement(other, actor.Zone))
+            .Select(other => new CircleCollider2D(other.X, other.Z, MovementObstacleRadius(other)))
+            .ToArray();
+        var pathfinder = actor.Zone == ZoneId.Wilds ? _wildsPathfinder : _sanctuaryPathfinder;
+        actor.MovePath = pathfinder.FindPath(new Vector2(actor.X, actor.Z), destination, obstacles);
+    }
+
     private void HandlePlayerAction(ActorState actor, ActionKind action, RealmDef def, float nowF)
     {
         switch (action)
         {
             case ActionKind.Dodge when actor.DodgeCooldown <= 0f:
+                CancelPlayerPath(actor);
                 actor.DodgeTimer = 0.25f;
                 actor.InvulnTimer = 0.34f;
                 actor.DodgeCooldown = 0.85f;
@@ -1419,6 +1497,7 @@ public sealed class WorldSimulation
 
     public void SwitchPlayerZone(ActorState actor)
     {
+        CancelPlayerPath(actor);
         if (actor.Zone == ZoneId.Sanctuary)
         {
             actor.Zone = ZoneId.Wilds;
