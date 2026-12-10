@@ -130,6 +130,7 @@ public sealed class MortalPanel
 
         // Check residents first
         var resident = MortalRules.Residents.FirstOrDefault(r => r.Id == ActiveSiteId);
+        var venue = LinanVenues.Find(ActiveSiteId);
         if (!string.IsNullOrEmpty(resident.Id))
         {
             _titleLabel.Text = $"{resident.Name} · {resident.Role}";
@@ -137,6 +138,14 @@ public sealed class MortalPanel
                 ? $"点击下方按钮和{resident.Name}聊聊山门凡居的日常。"
                 : state.Message;
             AddActionButton($"和{resident.Name}再聊几句", "chat", true);
+        }
+        else if (venue is not null)
+        {
+            _titleLabel.Text = venue.Site.Name;
+            _descLabel.Text = LinanVenues.GetDescription(venue, state);
+            _statsLabel.Text += $"\n青菜 {state.Vegetables}   鸡蛋 {state.Eggs}   木柴 {state.Firewood}   染布 {state.DyedCloth}";
+            foreach (var (id, label) in venue.Actions)
+                AddActionButton(label, id, LinanVenues.GetRequirementError(id, state) is null);
         }
         else
         {

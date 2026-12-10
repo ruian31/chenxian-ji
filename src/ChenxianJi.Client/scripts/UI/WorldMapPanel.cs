@@ -13,7 +13,7 @@ internal sealed class WorldMapPanel
     private static readonly Color Roof = new("#9a8f73");
     private static readonly Color Canopy = new("#3d6b5a");
 
-    private readonly record struct Landmark(string Name, Vector2 Position, bool LabelOnLeft = false);
+    private readonly record struct Landmark(string Name, Vector2 Position, bool LabelOnLeft = false, float LabelOffsetY = 0f);
 
     private readonly SystemFont _font;
     private readonly Control _map;
@@ -46,10 +46,20 @@ internal sealed class WorldMapPanel
             SiteLandmark("mirror"),
             SiteLandmark("market", labelOnLeft: true),
             SiteLandmark("ferry", labelOnLeft: true),
-            SiteLandmark("farm"),
+            SiteLandmark("farm", labelOnLeft: true),
             SiteLandmark("tea", labelOnLeft: true),
             SiteLandmark("fishing"),
             SiteLandmark("pavilion"),
+            SiteLandmark(LinanVenues.Garden.Site, labelOnLeft: true),
+            SiteLandmark(LinanVenues.Pasture.Site, labelOnLeft: true),
+            SiteLandmark(LinanVenues.Woodlot.Site, labelOnLeft: true),
+            SiteLandmark(LinanVenues.GeneralStore.Site, labelOnLeft: true),
+            SiteLandmark(LinanVenues.NoodleStall.Site, labelOnLeft: true),
+            SiteLandmark(LinanVenues.Inn.Site, labelOnLeft: true, labelOffsetY: 4f),
+            SiteLandmark(LinanVenues.DyeWorks.Site),
+            SiteLandmark(LinanVenues.Watermill.Site),
+            SiteLandmark(LinanVenues.Academy.Site, labelOnLeft: true, labelOffsetY: 6f),
+            SiteLandmark(LinanVenues.AncestralHall.Site),
         ];
         _wildsLandmarks =
         [
@@ -107,7 +117,7 @@ internal sealed class WorldMapPanel
         title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         header.AddChild(title);
 
-        _sanctuaryTab = AddButton(header, "尘仙山门", () => ShowZone(ZoneId.Sanctuary));
+        _sanctuaryTab = AddButton(header, "临安州 · 尘仙山门", () => ShowZone(ZoneId.Sanctuary));
         _wildsTab = AddButton(header, "幽翠灵林", () => ShowZone(ZoneId.Wilds));
         var tabs = new ButtonGroup();
         _sanctuaryTab.ToggleMode = _wildsTab.ToggleMode = true;
@@ -180,7 +190,7 @@ internal sealed class WorldMapPanel
         _sanctuaryTab.SetPressedNoSignal(zone == ZoneId.Sanctuary);
         _wildsTab.SetPressedNoSignal(zone == ZoneId.Wilds);
         var isCurrent = zone == _currentZone;
-        _hint.Text = isCurrent ? "左键点击地面 · 自动寻路" : "异地地图 · 仅供查看";
+        _hint.Text = isCurrent ? "左键点击地图 · 自动寻路" : "异地地图 · 仅供查看";
         _map.MouseDefaultCursorShape = isCurrent ? Control.CursorShape.Cross : Control.CursorShape.Arrow;
         _map.QueueRedraw();
     }
@@ -205,6 +215,20 @@ internal sealed class WorldMapPanel
         if (!rect.HasPoint(click.Position)) return;
         var bounds = WorldMapTerrain.GetBounds(_viewedZone);
         var point = bounds.Position + (click.Position - rect.Position) / rect.Size * bounds.Size;
+        if (_viewedZone == ZoneId.Sanctuary)
+        {
+            // The new venue pins sit at their walkable entrances. Snap near misses to the pin.
+            var closestDistance = 6f * 6f;
+            foreach (var venue in LinanVenues.All)
+            {
+                var entrance = new Vector2(venue.Site.X, venue.Site.Z);
+                var screenPoint = rect.Position + (entrance - bounds.Position) / bounds.Size * rect.Size;
+                var distance = click.Position.DistanceSquaredTo(screenPoint);
+                if (distance >= closestDistance) continue;
+                closestDistance = distance;
+                point = entrance;
+            }
+        }
         _map.AcceptEvent();
         Close();
         _move(new MoveDestination(point.X, point.Y, _currentZone));
@@ -285,7 +309,7 @@ internal sealed class WorldMapPanel
         var width = _font.GetStringSize(landmark.Name, fontSize: fontSize).X;
         var textX = landmark.LabelOnLeft ? point.X - width - 8f : point.X + 8f;
         textX = Math.Clamp(textX, rect.Position.X + 5f, rect.End.X - width - 5f);
-        DrawText(canvas, new Vector2(textX, point.Y + 4f), landmark.Name, fontSize, Paper);
+        DrawText(canvas, new Vector2(textX, point.Y + 4f + landmark.LabelOffsetY), landmark.Name, fontSize, Paper);
     }
 
     private void DrawCompass(Control canvas, Vector2 point)
@@ -312,11 +336,11 @@ internal sealed class WorldMapPanel
         canvas.DrawString(_font, position, text, fontSize: size, modulate: color);
     }
 
-    private static Landmark SiteLandmark(string id, bool labelOnLeft = false)
-    {
-        var site = MortalRules.Sites.First(site => site.Id == id);
-        return new Landmark(site.Name, new Vector2(site.X, site.Z), labelOnLeft);
-    }
+    private static Landmark SiteLandmark(string id, bool labelOnLeft = false) =>
+        SiteLandmark(MortalRules.Sites.First(site => site.Id == id), labelOnLeft);
+
+    private static Landmark SiteLandmark(MortalSiteDef site, bool labelOnLeft = false, float labelOffsetY = 0f) =>
+        new(site.Name, new Vector2(site.X, site.Z), labelOnLeft, labelOffsetY);
 
     private static StyleBoxFlat MakeStyle(Color background, Color border) => new()
     {
