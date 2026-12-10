@@ -56,6 +56,7 @@ public static class WorldCollisions
         new(26.0f, -64.0f, 3.00f, 2.10f),   // 宗祠正堂
         new(13.0f, -64.0f, 2.75f, 2.00f),   // 东厢客馆
         new(31.2f, -58.0f, 2.20f, 1.90f),   // 东隅茶居
+        LinanVenues.NoodleStand,
 
         // =========================================================================
         // 3. SOUTH GATE PLAZA (城门三岔枢纽广场)
@@ -84,6 +85,8 @@ public static class WorldCollisions
         new(-21.0f, 47.0f, 2.65f, 1.95f),   // 南坡小农院甲
         new(-14.0f, 54.5f, 2.65f, 1.95f),   // 南坡小农院乙
         new(68.0f, 60.0f, 2.20f, 1.75f),    // 竹间茅舍
+        LinanVenues.PasturePens,
+        LinanVenues.WoodShelter,
 
         // =========================================================================
         // 6. OUTER BASIN CLIFF BOUNDARIES

@@ -216,7 +216,7 @@ public static class Program
                         }
                     }
 
-                    // Periodically sync growing crop / fishing bite countdowns to active players
+                    // Periodically sync crop, livestock, and fishing countdowns to active players.
                     if (now >= nextMortalRefresh)
                     {
                         nextMortalRefresh = now + 0.5;
@@ -224,7 +224,9 @@ public static class Program
                         {
                             if (!peerMap.TryGetValue(peerId, out var peer)) continue;
                             var actor = world.GetActor(actorId);
-                            if (actor is not null && (actor.Mortal.Planted || actor.Mortal.BiteAtSec > 0 || actor.Mortal.RiverBiteAtSec > 0))
+                            if (actor?.Mortal is { } mortal && (mortal.Planted || mortal.BiteAtSec > 0
+                                || mortal.RiverBiteAtSec > 0 || mortal.VegetablesReadyAtSec.HasValue
+                                || mortal.EggsReadyAtSec.HasValue))
                             {
                                 SendMortalState(peer, actorId);
                             }

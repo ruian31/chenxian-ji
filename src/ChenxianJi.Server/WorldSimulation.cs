@@ -310,6 +310,14 @@ public sealed partial class WorldSimulation
         if (actor.MortalWorkOrder is not null || actor.BoardedBoatId != 0)
             return (actor.ToMortalView(_nowSec, ""), "");
 
+        if (LinanVenues.Find(siteId)?.Site is { } site
+            && (actor.IsBot || actor.Hp <= 0 || actor.IsFlying || actor.DodgeTimer > 0f
+                || actor.Zone != ZoneId.Sanctuary || !CombatRules.IsNear(actor.X, actor.Z, site.X, site.Z, site.Radius)))
+        {
+            var error = $"请在地面靠近{site.Name}后再互动。";
+            return (actor.ToMortalView(_nowSec, error), error);
+        }
+
         var workKind = MortalWork.GetKind(siteId, action);
         if (workKind != MortalWorkKind.None)
             return StartMortalWork(actor, workKind);
@@ -365,7 +373,7 @@ public sealed partial class WorldSimulation
                     (_, "sort-herbs") => "+7 铜钱 · 百草分明",
                     (_, "brew") => "回春汤 · 气血满盈",
                     (_, "drink-wine") => "青梅酒 · 气血满盈",
-                    (_, "grind") => "+11 铜钱 · 新米飘香",
+                    (_, "grind") => $"+{MortalRules.MilledRicePrice} 铜钱 · 新米飘香",
                     (_, "dry-grain") => "+5 铜钱 · 晒谷盈匾",
                     (_, "draw-water") => "山泉清冽 · 气血满盈",
                     (_, "pray" or "bow") => "古祠求签",

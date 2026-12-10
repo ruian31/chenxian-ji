@@ -36,6 +36,12 @@ public sealed class MortalState
     public int Seeds { get; set; } = 2;
     public int Rice { get; set; }
     public int Fish { get; set; }
+    public int Vegetables { get; set; }
+    public int Eggs { get; set; }
+    public int Firewood { get; set; }
+    public int DyedCloth { get; set; }
+    public double? VegetablesReadyAtSec { get; set; }
+    public double? EggsReadyAtSec { get; set; }
     public bool Planted { get; set; }
     public int FarmWorkProgress { get; set; }
     public double RipeAtSec { get; set; }
@@ -75,6 +81,12 @@ public sealed class MortalState
             Seeds = Seeds,
             Rice = Rice,
             Fish = Fish,
+            Vegetables = Vegetables,
+            Eggs = Eggs,
+            Firewood = Firewood,
+            DyedCloth = DyedCloth,
+            VegetablesReadyInSec = SecondsUntil(VegetablesReadyAtSec, nowSec),
+            EggsReadyInSec = SecondsUntil(EggsReadyAtSec, nowSec),
             Plot = stage,
             FarmWorkProgress = FarmWorkProgress,
             RipeRemainingSec = ripeRem,
@@ -94,6 +106,9 @@ public sealed class MortalState
             Message = lastMessage,
         };
     }
+
+    private static int? SecondsUntil(double? readyAt, double nowSec) =>
+        readyAt is { } time ? Math.Max(0, (int)Math.Ceiling(time - nowSec)) : null;
 }
 
 public sealed class MortalStateView
@@ -102,6 +117,12 @@ public sealed class MortalStateView
     public int Seeds { get; set; }
     public int Rice { get; set; }
     public int Fish { get; set; }
+    public int Vegetables { get; set; }
+    public int Eggs { get; set; }
+    public int Firewood { get; set; }
+    public int DyedCloth { get; set; }
+    public int? VegetablesReadyInSec { get; set; }
+    public int? EggsReadyInSec { get; set; }
     public PlotStage Plot { get; set; }
     public int FarmWorkProgress { get; set; }
     public MortalWorkKind Work { get; set; }
@@ -129,6 +150,8 @@ public static class MortalRules
     public const double RiceGrowSeconds = 10.0;
     public const double FishBiteSeconds = 4.5;
     public const int RequiredTasksForMirror = 2;
+    public const int RiceSeedPrice = 4;
+    public const int MilledRicePrice = 11;
 
     public static readonly IReadOnlyList<MortalTaskDef> Tasks =
     [
@@ -167,6 +190,7 @@ public static class MortalRules
         new("post", "青溪驿站", "领渡口货箱 · 驿馆歇脚", -31.0f, -7.5f, 4.8f),
         new("ferry", "青溪渡口", "货箱装船 · 批售农鱼 · 奇货贸易", -54.5f, -1.0f, 5.0f),
         new("river_fishing", "江湾钓栈", "深水抛竿 · 钓江湾肥鱼", -44.5f, 19.5f, 4.4f),
+        .. LinanVenues.All.Select(venue => venue.Site),
     ];
 
     public static readonly IReadOnlyList<ResidentDef> Residents =
@@ -342,6 +366,9 @@ public static class MortalRules
             state.WorkCounts[taskId] = state.WorkCounts.GetValueOrDefault(taskId) + 1;
         }
 
+        if (LinanVenues.Find(siteId) is { } venue)
+            return LinanVenues.Act(venue, state, action, nowSec, rng);
+
         // Resident chat
         foreach (var res in Residents)
         {
@@ -382,11 +409,11 @@ public static class MortalRules
                 return (true, firstHarvest ? "收成入袋：稻谷 ×3、留种 ×1，首收赏 6 铜钱！" : "收成入袋：稻谷 ×3、留种 ×1。", false);
 
             case ("market", "buy"):
-                if (state.Coins < 4 || state.Seeds >= 99)
-                    return (false, "铜钱不足（需 4 铜钱）或稻种已满。", false);
-                state.Coins -= 4;
+                if (state.Coins < RiceSeedPrice || state.Seeds >= 99)
+                    return (false, $"铜钱不足（需 {RiceSeedPrice} 铜钱）或稻种已满。", false);
+                state.Coins -= RiceSeedPrice;
                 state.Seeds++;
-                return (true, "购入稻种 ×1，花费 4 铜钱。", false);
+                return (true, $"购入稻种 ×1，花费 {RiceSeedPrice} 铜钱。", false);
 
             case ("market", "sell"):
                 if (state.Rice <= 0)
@@ -502,9 +529,9 @@ public static class MortalRules
                 if (state.Rice <= 0)
                     return (false, "手上没有稻谷可碾，可先翻晒竹匾稻谷或去南畦收稻。", false);
                 state.Rice--;
-                state.Coins += 11;
+                state.Coins += MilledRicePrice;
                 Complete("mill");
-                return (true, "推动青石磨盘碾出雪白精米，粮栈当场收走，得 11 铜钱！", false);
+                return (true, $"推动青石磨盘碾出雪白精米，粮栈当场收走，得 {MilledRicePrice} 铜钱！", false);
 
             case ("mill", "dry-grain"):
                 state.Coins += 5;
