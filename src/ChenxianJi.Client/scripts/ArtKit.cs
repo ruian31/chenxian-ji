@@ -102,6 +102,14 @@ public static class ArtKit
         return mat;
     }
 
+    private static StandardMaterial3D BuildFoliagePbr(string texStem, Color tint, Color backlight)
+    {
+        var mat = BuildTexturedPbr(texStem, tint, roughness: 0.78f, normalScale: 0.55f);
+        mat.BacklightEnabled = true;
+        mat.Backlight = backlight * 0.48f;
+        return mat;
+    }
+
     public static StandardMaterial3D CreateCourtyardStoneMat(Vector2 uvScale) =>
         BuildTexturedPbr("stone_courtyard", new Color(0.82f, 0.80f, 0.75f), roughness: 0.86f, normalScale: 0.98f, uvScale: uvScale);
 
@@ -153,16 +161,19 @@ public static class ArtKit
             "Mat_CityStone" => BuildTexturedPbr("stone_carved", new Color(0.68f, 0.70f, 0.70f), roughness: 0.88f, normalScale: 1.05f),
             "Mat_CityCrenel" => BuildTexturedPbr("stone_carved", new Color(0.80f, 0.81f, 0.78f), roughness: 0.84f, normalScale: 0.95f),
             "Mat_SailCream" => BuildTexturedPbr("plaster_wall", new Color(0.94f, 0.86f, 0.70f), roughness: 0.86f, normalScale: 0.60f),
-            "Mat_BlossomPink" => BuildTexturedPbr("meadow_grass", new Color(1.48f, 0.82f, 1.02f), roughness: 0.82f, normalScale: 0.50f),
-            "Mat_BlossomDeep" => BuildTexturedPbr("meadow_grass", new Color(1.32f, 0.54f, 0.76f), roughness: 0.84f, normalScale: 0.55f),
-            "Mat_MapleRed" => BuildTexturedPbr("meadow_grass", new Color(1.38f, 0.28f, 0.18f), roughness: 0.80f, normalScale: 0.55f),
-            "Mat_MapleOrange" => BuildTexturedPbr("meadow_grass", new Color(1.52f, 0.56f, 0.18f), roughness: 0.80f, normalScale: 0.55f),
-            "Mat_BambooCulm" => BuildTexturedPbr("wood_timber", new Color(0.42f, 0.72f, 0.28f), roughness: 0.56f, normalScale: 0.65f),
-            "Mat_BambooLeaf" => BuildTexturedPbr("meadow_grass", new Color(0.34f, 0.72f, 0.28f), roughness: 0.82f, normalScale: 0.65f),
-            "Mat_CliffRock" => BuildTexturedPbr("stone_carved", new Color(0.54f, 0.58f, 0.58f), roughness: 0.94f, normalScale: 1.20f),
-            "Mat_CliffMoss" => BuildTexturedPbr("meadow_grass", new Color(0.42f, 0.68f, 0.30f), roughness: 0.90f, normalScale: 0.80f),
-            "Mat_LotusLeaf" => BuildTexturedPbr("meadow_grass", new Color(0.32f, 0.72f, 0.36f), roughness: 0.62f, normalScale: 0.50f),
-            "Mat_LotusPetal" => BuildTexturedPbr("plaster_wall", new Color(0.98f, 0.62f, 0.74f), roughness: 0.55f, normalScale: 0.35f),
+            "Mat_BlossomPink" => BuildFoliagePbr("meadow_grass", new Color(1.45f, 0.80f, 0.98f), new Color(0.95f, 0.48f, 0.65f)),
+            "Mat_BlossomDeep" => BuildFoliagePbr("meadow_grass", new Color(1.28f, 0.52f, 0.74f), new Color(0.82f, 0.32f, 0.50f)),
+            "Mat_BlossomCream" => BuildFoliagePbr("meadow_grass", new Color(1.62f, 1.24f, 1.34f), new Color(1.00f, 0.74f, 0.82f)),
+            "Mat_MapleRed" => BuildFoliagePbr("meadow_grass", new Color(1.36f, 0.26f, 0.16f), new Color(0.92f, 0.22f, 0.12f)),
+            "Mat_MapleOrange" => BuildFoliagePbr("meadow_grass", new Color(1.52f, 0.56f, 0.18f), new Color(1.00f, 0.42f, 0.14f)),
+            "Mat_MapleGold" => BuildFoliagePbr("meadow_grass", new Color(1.68f, 0.96f, 0.24f), new Color(1.00f, 0.64f, 0.18f)),
+            "Mat_BambooCulm" => BuildTexturedPbr("wood_timber", new Color(0.42f, 0.72f, 0.28f), roughness: 0.54f, normalScale: 0.65f),
+            "Mat_BambooLeaf" => BuildFoliagePbr("meadow_grass", new Color(0.32f, 0.72f, 0.26f), new Color(0.28f, 0.62f, 0.20f)),
+            "Mat_BambooTip" => BuildFoliagePbr("meadow_grass", new Color(0.52f, 0.88f, 0.32f), new Color(0.44f, 0.78f, 0.24f)),
+            "Mat_CliffRock" => BuildTexturedPbr("stone_carved", new Color(0.52f, 0.56f, 0.57f), roughness: 0.94f, normalScale: 1.30f),
+            "Mat_CliffMoss" => BuildFoliagePbr("meadow_grass", new Color(0.38f, 0.64f, 0.26f), new Color(0.22f, 0.44f, 0.16f)),
+            "Mat_LotusLeaf" => BuildFoliagePbr("meadow_grass", new Color(0.30f, 0.68f, 0.34f), new Color(0.22f, 0.56f, 0.26f)),
+            "Mat_LotusPetal" => BuildFoliagePbr("plaster_wall", new Color(1.02f, 0.68f, 0.78f), new Color(0.96f, 0.52f, 0.66f)),
             _ => null,
         };
 

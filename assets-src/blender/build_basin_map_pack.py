@@ -569,113 +569,193 @@ def build_all():
     save_and_export("long_stone_bridge")
 
     # =========================================================================
-    # 9. 盛开粉花桃树 (blossom_tree) — Sculpted Trunk + Lush Pink Blossom Clouds
+    # 9. 盛开粉花桃树 (blossom_tree) — Painterly Airy Multi-Tiered Peach/Cherry Blossoms
     # =========================================================================
     clear_scene()
     mats = palette()
-    # Curved trunk + 3 main limbs
-    cone((0, 0, 1.25), 0.36, 0.20, 2.5, mats["bark"], verts=9, rot=(0.06, -0.05, 0))
-    cone((-0.65, 0.15, 2.55), 0.18, 0.08, 1.9, mats["bark"], verts=8, rot=(0.2, -0.58, 0.1))
-    cone((0.68, -0.18, 2.65), 0.17, 0.07, 1.8, mats["bark"], verts=8, rot=(-0.22, 0.55, -0.1))
-    cone((0.05, 0.62, 2.75), 0.15, 0.07, 1.7, mats["bark"], verts=8, rot=(-0.48, 0.08, 0))
-    # Layered pink blossom canopy puffs
-    puffs = [
-        ((0.0, 0.0, 3.95), 1.45, (1.15, 1.10, 0.78), mats["blossom_light"], 11),
-        ((-1.25, 0.25, 3.45), 1.15, (1.10, 1.05, 0.75), mats["blossom_deep"], 12),
-        ((1.25, -0.25, 3.55), 1.18, (1.12, 1.05, 0.75), mats["blossom_light"], 13),
-        ((0.15, 1.15, 3.55), 1.05, (1.05, 1.10, 0.76), mats["blossom_deep"], 14),
-        ((-0.35, -1.05, 3.35), 1.00, (1.08, 1.00, 0.74), mats["blossom_light"], 15),
-        ((0.65, 0.65, 4.45), 0.92, (1.05, 1.05, 0.72), mats["blossom_light"], 16),
-        ((-0.65, -0.25, 4.35), 0.88, (1.05, 1.02, 0.72), mats["blossom_deep"], 17),
+    blossom_cream = make_mat("Mat_BlossomCream", (1.00, 0.84, 0.88), roughness=0.76)
+    # Gnarled sculpted trunk + spreading organic branches
+    cone((0, 0, 1.25), 0.34, 0.17, 2.5, mats["bark"], verts=10, rot=(0.08, -0.07, 0))
+    branches = [
+        ((-0.78, 0.22, 2.45), 0.16, 0.06, 2.1, (0.22, -0.68, 0.15)),
+        ((0.82, -0.20, 2.55), 0.15, 0.06, 2.0, (-0.20, 0.65, -0.10)),
+        ((0.12, 0.78, 2.65), 0.14, 0.05, 1.9, (-0.62, 0.12, 0.0)),
+        ((-0.25, -0.75, 2.50), 0.13, 0.05, 1.8, (0.58, -0.16, 0.0)),
     ]
-    for loc, rad, sc, m, sd in puffs:
-        icosphere(loc, rad, m, subdiv=2, scale=sc, jitter=0.14, seed=sd)
+    for loc, r1, r2, h, rot in branches:
+        cone(loc, r1, r2, h, mats["bark"], verts=8, rot=rot)
+
+    # 22 airy, varied painterly blossom puffs (deep rose base -> vibrant pink mid -> sunlit blush-cream tips!)
+    rng = random.Random(901)
+    clusters = [
+        (0.0, 0.0, 4.15, 0.92, mats["blossom_light"]),
+        (0.55, 0.35, 4.45, 0.72, blossom_cream),
+        (-0.55, -0.25, 4.35, 0.70, blossom_cream),
+        (-1.45, 0.35, 3.35, 0.88, mats["blossom_deep"]),
+        (-1.85, 0.75, 3.65, 0.66, mats["blossom_light"]),
+        (-1.15, 0.85, 3.85, 0.68, blossom_cream),
+        (1.50, -0.35, 3.45, 0.90, mats["blossom_deep"]),
+        (1.90, -0.65, 3.72, 0.65, mats["blossom_light"]),
+        (1.15, -0.85, 3.95, 0.68, blossom_cream),
+        (0.25, 1.45, 3.55, 0.86, mats["blossom_deep"]),
+        (0.65, 1.75, 3.85, 0.62, mats["blossom_light"]),
+        (-0.35, 1.25, 3.95, 0.68, blossom_cream),
+        (-0.35, -1.40, 3.30, 0.84, mats["blossom_deep"]),
+        (-0.85, -1.25, 3.62, 0.64, mats["blossom_light"]),
+        (0.45, -1.35, 3.68, 0.62, blossom_cream),
+        (-0.95, -0.15, 3.75, 0.74, mats["blossom_light"]),
+        (0.95, 0.25, 3.82, 0.76, mats["blossom_light"]),
+        (0.0, 0.55, 4.55, 0.62, blossom_cream),
+        (-1.60, -0.35, 3.15, 0.62, mats["blossom_deep"]),
+        (1.55, 0.45, 3.25, 0.64, mats["blossom_deep"]),
+        (0.10, -0.55, 4.10, 0.68, mats["blossom_light"]),
+        (-0.20, 0.15, 4.72, 0.55, blossom_cream),
+    ]
+    for idx, (px, py, pz, rad, m) in enumerate(clusters):
+        icosphere((px, py, pz), rad, m, subdiv=2, scale=(1.18, 1.12, 0.66), jitter=0.18, seed=910 + idx)
     save_and_export("blossom_tree")
 
     # =========================================================================
-    # 10. 悬崖红叶枫树 (maple_tree) — Sculpted Crimson/Vermilion Autumn Maple
+    # 10. 悬崖红叶枫树 (maple_tree) — Layered Painterly Crimson & Vermilion Maple
     # =========================================================================
     clear_scene()
     mats = palette()
-    cone((0, 0, 1.35), 0.34, 0.18, 2.7, mats["bark"], verts=9, rot=(-0.08, 0.10, 0))
-    cone((-0.72, -0.15, 2.75), 0.16, 0.07, 2.0, mats["bark"], verts=8, rot=(-0.15, -0.62, 0))
-    cone((0.75, 0.25, 2.85), 0.16, 0.07, 1.9, mats["bark"], verts=8, rot=(0.25, 0.58, 0))
-    puffs = [
-        ((0.0, 0.0, 4.15), 1.40, (1.20, 1.12, 0.68), mats["maple_red"], 21),
-        ((-1.35, -0.20, 3.55), 1.12, (1.18, 1.08, 0.65), mats["maple_orange"], 22),
-        ((1.30, 0.35, 3.65), 1.15, (1.18, 1.05, 0.65), mats["maple_red"], 23),
-        ((0.20, -1.10, 3.45), 0.98, (1.12, 1.05, 0.62), mats["maple_orange"], 24),
-        ((-0.35, 1.05, 3.75), 1.02, (1.12, 1.08, 0.64), mats["maple_red"], 25),
-        ((0.35, 0.10, 4.75), 0.90, (1.10, 1.10, 0.62), mats["maple_orange"], 26),
+    maple_gold = make_mat("Mat_MapleGold", (0.98, 0.58, 0.16), roughness=0.78)
+    cone((0, 0, 1.35), 0.34, 0.16, 2.7, mats["bark"], verts=10, rot=(-0.10, 0.12, 0))
+    for loc, r1, r2, h, rot in [
+        ((-0.85, -0.18, 2.65), 0.16, 0.06, 2.2, (-0.18, -0.68, 0)),
+        ((0.88, 0.28, 2.75), 0.15, 0.06, 2.1, (0.26, 0.66, 0)),
+        ((0.15, -0.82, 2.60), 0.13, 0.05, 1.9, (0.60, 0.10, 0)),
+        ((-0.20, 0.80, 2.70), 0.13, 0.05, 1.9, (-0.58, -0.10, 0)),
+    ]:
+        cone(loc, r1, r2, h, mats["bark"], verts=8, rot=rot)
+    maple_clusters = [
+        (0.0, 0.0, 4.35, 0.90, mats["maple_orange"]),
+        (-0.55, 0.35, 4.65, 0.66, maple_gold),
+        (0.55, -0.25, 4.55, 0.68, maple_gold),
+        (-1.55, -0.25, 3.45, 0.88, mats["maple_red"]),
+        (-1.95, -0.55, 3.72, 0.66, mats["maple_orange"]),
+        (-1.15, 0.45, 3.92, 0.68, maple_gold),
+        (1.55, 0.38, 3.55, 0.90, mats["maple_red"]),
+        (1.95, 0.68, 3.85, 0.66, mats["maple_orange"]),
+        (1.15, -0.45, 3.98, 0.68, maple_gold),
+        (0.25, -1.45, 3.45, 0.84, mats["maple_red"]),
+        (0.65, -1.72, 3.72, 0.62, mats["maple_orange"]),
+        (-0.35, 1.42, 3.65, 0.86, mats["maple_red"]),
+        (-0.75, 1.68, 3.92, 0.62, mats["maple_orange"]),
+        (0.45, 1.25, 3.95, 0.64, maple_gold),
+        (-0.95, -0.85, 3.65, 0.72, mats["maple_orange"]),
+        (0.95, 0.85, 3.75, 0.72, mats["maple_orange"]),
+        (0.0, 0.15, 4.88, 0.56, maple_gold),
     ]
-    for loc, rad, sc, m, sd in puffs:
-        icosphere(loc, rad, m, subdiv=2, scale=sc, jitter=0.16, seed=sd)
+    for idx, (px, py, pz, rad, m) in enumerate(maple_clusters):
+        icosphere((px, py, pz), rad, m, subdiv=2, scale=(1.28, 1.18, 0.52), jitter=0.18, seed=960 + idx)
     save_and_export("maple_tree")
 
     # =========================================================================
-    # 11. 成簇翠竹林 (bamboo_cluster) — 11 Segmented Culms + Feathery Foliage Canopies
+    # 11. 成簇翠竹林 (bamboo_cluster) — Slender Segmented Culms + Delicate Arching Leaf Fronds!
     # =========================================================================
     clear_scene()
     mats = palette()
+    bamboo_tip = make_mat("Mat_BambooTip", (0.38, 0.66, 0.24), roughness=0.76)
     rng = random.Random(42)
     culms = [
-        (0.0, 0.0, 7.6, 0.095), (-0.85, 0.45, 6.8, 0.085), (0.90, -0.35, 7.2, 0.090),
-        (-0.45, -0.90, 6.4, 0.080), (0.55, 0.85, 6.9, 0.085), (-1.45, -0.35, 5.9, 0.075),
-        (1.40, 0.45, 6.2, 0.080), (-0.25, 1.35, 5.7, 0.075), (0.25, -1.40, 6.1, 0.080),
-        (-1.10, 1.05, 5.4, 0.070), (1.15, -1.05, 5.8, 0.075),
+        (0.0, 0.0, 8.2, 0.088), (-0.85, 0.45, 7.4, 0.078), (0.90, -0.35, 7.8, 0.082),
+        (-0.45, -0.90, 7.0, 0.074), (0.55, 0.85, 7.5, 0.078), (-1.45, -0.35, 6.5, 0.070),
+        (1.40, 0.45, 6.8, 0.074), (-0.25, 1.35, 6.3, 0.068), (0.25, -1.40, 6.7, 0.072),
+        (-1.10, 1.05, 6.0, 0.066), (1.15, -1.05, 6.4, 0.070),
     ]
     for idx, (cx, cy, h, r) in enumerate(culms):
-        lean_x = rng.uniform(-0.07, 0.07)
-        lean_y = rng.uniform(-0.07, 0.07)
-        cyl((cx, cy, h * 0.5), r, h, mats["bamboo_culm"], verts=7, bevel=0.0, rot=(lean_x, lean_y, 0))
-        # Bamboo segment rings
-        for seg_z in (1.4, 2.8, 4.2, 5.4):
-            if seg_z < h - 0.5:
-                cyl((cx + lean_y * seg_z, cy - lean_x * seg_z, seg_z), r * 1.25, 0.07, mats["bamboo_leaf"], verts=7, bevel=0)
-        # Upper feathery bamboo leaf clusters
-        top_x = cx + lean_y * h * 0.85
-        top_y = cy - lean_x * h * 0.85
-        icosphere((top_x, top_y, h * 0.90), 0.95, mats["bamboo_leaf"], subdiv=1, scale=(1.25, 1.25, 0.55), jitter=0.22, seed=100 + idx)
-        if idx % 2 == 0:
-            icosphere((top_x + 0.35, top_y - 0.25, h * 0.72), 0.78, mats["bamboo_leaf"], subdiv=1, scale=(1.30, 1.15, 0.48), jitter=0.20, seed=200 + idx)
+        lean_x = rng.uniform(-0.06, 0.06)
+        lean_y = rng.uniform(-0.06, 0.06)
+        cyl((cx, cy, h * 0.5), r, h, mats["bamboo_culm"], verts=8, bevel=0.0, rot=(lean_x, lean_y, 0))
+        for seg_z in (1.3, 2.6, 3.9, 5.2, 6.4):
+            if seg_z < h - 0.4:
+                cyl((cx + lean_y * seg_z, cy - lean_x * seg_z, seg_z), r * 1.28, 0.06, mats["bamboo_leaf"], verts=8, bevel=0)
+
+        # Delicate layered arching bamboo leaf sprays (NO chunky diamond octahedrons!)
+        for tier_frac, frond_count, spread in ((0.64, 4, 0.95), (0.80, 5, 1.15), (0.94, 5, 0.90)):
+            tz = h * tier_frac
+            tx = cx + lean_y * tz
+            ty = cy - lean_x * tz
+            for f in range(frond_count):
+                ang = (f / frond_count) * math.pi * 2.0 + idx * 0.65 + tier_frac * 3.1
+                fx = tx + math.cos(ang) * (spread * 0.55)
+                fy = ty + math.sin(ang) * (spread * 0.55)
+                fz = tz + rng.uniform(-0.12, 0.18)
+                mat_leaf = bamboo_tip if tier_frac > 0.85 else mats["bamboo_leaf"]
+                # Slender arched leaf spray blade
+                box((fx, fy, fz), (spread * 1.15, 0.38, 0.06), mat_leaf, bevel=0.015, rot=(0.24, 0.32, ang))
+                box((fx + math.cos(ang) * 0.25, fy + math.sin(ang) * 0.25, fz - 0.12),
+                    (spread * 0.78, 0.28, 0.05), mat_leaf, bevel=0.012, rot=(0.45, 0.48, ang + 0.22))
     save_and_export("bamboo_cluster")
 
     # =========================================================================
-    # 12. 东北天生巨石拱门 (natural_rock_arch) — 22m wide x 17m tall Stone Arch Wonder
+    # 12. 东北天生巨石拱门 (natural_rock_arch) — Stratified Jagged Shan-Shui Arch
     # =========================================================================
     clear_scene()
     mats = palette()
-    # Left & Right rugged stone pillar legs
-    icosphere((-8.2, 0.0, 4.5), 4.2, mats["cliff_rock"], subdiv=2, scale=(1.05, 0.95, 1.55), jitter=0.20, seed=301)
-    icosphere((8.2, 0.0, 4.5), 4.2, mats["cliff_rock"], subdiv=2, scale=(1.05, 0.95, 1.55), jitter=0.20, seed=302)
-    icosphere((-6.5, 0.3, 10.5), 3.4, mats["cliff_rock"], subdiv=2, scale=(1.05, 0.90, 1.25), jitter=0.18, seed=303)
-    icosphere((6.5, -0.3, 10.5), 3.4, mats["cliff_rock"], subdiv=2, scale=(1.05, 0.90, 1.25), jitter=0.18, seed=304)
-    # Massive natural stone arch bridge span overhead
-    arch_stones = [
-        (-4.2, 0.0, 13.8, 3.0, (1.2, 0.9, 0.85), 305),
-        (0.0, 0.0, 15.0, 3.3, (1.5, 0.95, 0.78), 306),
-        (4.2, 0.0, 13.8, 3.0, (1.2, 0.9, 0.85), 307),
-    ]
-    for x, y, z, rad, sc, sd in arch_stones:
-        icosphere((x, y, z), rad, mats["cliff_rock"], subdiv=2, scale=sc, jitter=0.18, seed=sd)
-    # Verdant moss cap along the arch crown
-    for x, z, rad in ((-3.5, 15.8, 2.2), (0.0, 16.9, 2.6), (3.5, 15.8, 2.2)):
-        icosphere((x, 0.0, z), rad, mats["cliff_moss"], subdiv=2, scale=(1.35, 0.92, 0.45), jitter=0.16, seed=310 + int(x + 10))
+    for loc, sc, rot, sd in [
+        ((-8.5, 0.0, 4.2), (3.8, 3.4, 6.8), (0.08, -0.14, 0.2), 301),
+        ((8.5, 0.0, 4.2), (3.8, 3.4, 6.8), (-0.06, 0.14, -0.2), 302),
+        ((-6.8, 0.2, 10.2), (3.2, 2.8, 4.6), (0.05, -0.32, 0.1), 303),
+        ((6.8, -0.2, 10.2), (3.2, 2.8, 4.6), (-0.05, 0.32, -0.1), 304),
+        ((-4.0, 0.0, 14.0), (4.4, 2.8, 2.6), (0.04, -0.26, 0.0), 305),
+        ((0.0, 0.0, 15.1), (5.6, 3.0, 2.5), (0.0, 0.0, 0.0), 306),
+        ((4.0, 0.0, 14.0), (4.4, 2.8, 2.6), (-0.04, 0.26, 0.0), 307),
+    ]:
+        o = box(loc, sc, mats["cliff_rock"], bevel=0.35, rot=rot)
+        rng = random.Random(sd)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for v in bm.verts:
+            v.co.x += rng.uniform(-0.45, 0.45)
+            v.co.y += rng.uniform(-0.40, 0.40)
+            v.co.z += rng.uniform(-0.35, 0.35)
+        bm.to_mesh(o.data)
+        bm.free()
+    for x, z, rad in ((-3.5, 16.0, 2.1), (0.0, 16.8, 2.5), (3.5, 16.0, 2.1)):
+        icosphere((x, 0.0, z), rad, mats["cliff_moss"], subdiv=2, scale=(1.40, 0.95, 0.40), jitter=0.18, seed=310 + int(x + 10))
     save_and_export("natural_rock_arch")
 
     # =========================================================================
-    # 13. 盆地青灰奇峰岩块 (basin_cliff_peak) — Sculpted Chinese Landscape Mountain Peak
+    # 13. 盆地青灰奇峰岩块 (basin_cliff_peak) — Angular Stratified Shan-Shui Mountain Crags!
     # =========================================================================
     clear_scene()
     mats = palette()
-    icosphere((0.0, 0.0, 5.2), 6.2, mats["cliff_rock"], subdiv=2, scale=(1.15, 1.05, 1.42), jitter=0.22, seed=401)
-    icosphere((-3.8, 1.8, 3.4), 4.4, mats["cliff_rock"], subdiv=2, scale=(1.10, 1.00, 1.25), jitter=0.22, seed=402)
-    icosphere((4.0, -1.6, 3.8), 4.6, mats["cliff_rock"], subdiv=2, scale=(1.08, 1.02, 1.32), jitter=0.22, seed=403)
-    icosphere((0.4, 0.2, 10.6), 3.6, mats["cliff_rock"], subdiv=2, scale=(0.95, 0.90, 1.48), jitter=0.24, seed=404)
-    # Mossy ledges & verdant mountain shoulder caps
-    icosphere((0.2, 0.1, 13.5), 2.4, mats["cliff_moss"], subdiv=2, scale=(1.15, 1.05, 0.48), jitter=0.18, seed=405)
-    icosphere((-3.6, 1.7, 7.6), 2.8, mats["cliff_moss"], subdiv=2, scale=(1.18, 1.05, 0.42), jitter=0.18, seed=406)
-    icosphere((3.9, -1.5, 8.2), 2.9, mats["cliff_moss"], subdiv=2, scale=(1.15, 1.02, 0.44), jitter=0.18, seed=407)
+    crags = [
+        ((0.0, 0.0, 6.2), (6.4, 5.4, 13.5), (0.06, -0.08, 0.3), 401),
+        ((-3.6, 1.4, 4.4), (5.2, 4.8, 9.6), (0.12, -0.18, 0.8), 402),
+        ((3.8, -1.5, 4.8), (5.4, 4.6, 10.4), (-0.10, 0.16, -0.5), 403),
+        ((0.6, 0.4, 12.2), (3.8, 3.4, 7.6), (0.04, -0.05, 1.1), 404),
+        ((-2.2, -2.6, 3.2), (4.8, 4.4, 6.8), (-0.14, -0.10, 0.4), 405),
+        ((2.6, 2.4, 3.6), (4.6, 4.2, 7.2), (0.12, 0.14, 1.6), 406),
+    ]
+    for loc, sc, rot, sd in crags:
+        # Tapered faceted rock spire (classic Chinese ink-painting crag silhouette!)
+        o = cone(loc, sc[0] * 0.72, sc[0] * 0.24, sc[2], mats["cliff_rock"], verts=7, rot=rot)
+        rng = random.Random(sd)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for v in bm.verts:
+            v.co.x *= 1.0 + rng.uniform(-0.24, 0.24)
+            v.co.y *= (sc[1] / sc[0]) * (1.0 + rng.uniform(-0.24, 0.24))
+            v.co.z += rng.uniform(-0.55, 0.55)
+        bm.to_mesh(o.data)
+        bm.free()
+        # Keep crisp faceted rock planes (flat-shaded crags look 10x sharper than blobby smooth spheres!)
+        for p in o.data.polygons:
+            p.use_smooth = False
+
+    # Verdant moss terraces & lush mountain shoulder foliage caps
+    for loc, rad, sc, sd in [
+        ((0.4, 0.3, 15.0), 2.1, (1.15, 1.05, 0.45), 411),
+        ((-3.5, 1.4, 8.6), 2.6, (1.25, 1.12, 0.48), 412),
+        ((3.7, -1.4, 9.2), 2.7, (1.22, 1.10, 0.46), 413),
+        ((-2.1, -2.5, 6.2), 2.4, (1.20, 1.15, 0.45), 414),
+        ((2.5, 2.3, 6.6), 2.4, (1.20, 1.10, 0.45), 415),
+    ]:
+        icosphere(loc, rad, mats["cliff_moss"], subdiv=2, scale=sc, jitter=0.22, seed=sd)
     save_and_export("basin_cliff_peak")
 
     # =========================================================================

@@ -63,33 +63,46 @@ public static class WorldBuilder
     {
         var root = new Node3D { Name = "ChenxianSanctuary" };
 
-        // 1. Rich sunlit basin daylight, azure sky & balanced ACES contrast (vivid emerald-gold-sapphire palette)
+        // 1. Filmic Forward+ sunlit basin atmosphere: SSAO contact grounding, SSIL warm bounce, crisp PCF13 shadows & golden sun!
         var skyMat = new ProceduralSkyMaterial
         {
-            SkyTopColor = new Color(0.20f, 0.48f, 0.82f),
-            SkyHorizonColor = new Color(0.58f, 0.78f, 0.90f),
-            GroundBottomColor = new Color(0.22f, 0.34f, 0.24f),
-            GroundHorizonColor = new Color(0.46f, 0.62f, 0.62f),
-            SunAngleMax = 28f,
+            SkyTopColor = new Color(0.18f, 0.46f, 0.84f),
+            SkyHorizonColor = new Color(0.60f, 0.80f, 0.92f),
+            GroundBottomColor = new Color(0.20f, 0.34f, 0.22f),
+            GroundHorizonColor = new Color(0.46f, 0.64f, 0.64f),
+            SunAngleMax = 24f,
         };
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = skyMat },
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.50f, 0.60f, 0.70f),
-            AmbientLightEnergy = 0.42f,
+            AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            AmbientLightSkyContribution = 0.65f,
+            AmbientLightColor = new Color(0.56f, 0.68f, 0.80f),
+            AmbientLightEnergy = 0.44f,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 0.86f,
+            TonemapExposure = 0.92f,
+            TonemapWhite = 5.5f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.12f,
-            AdjustmentSaturation = 1.18f,
+            AdjustmentBrightness = 1.02f,
+            AdjustmentContrast = 1.11f,
+            AdjustmentSaturation = 1.16f,
+            SsaoEnabled = true,
+            SsaoRadius = 1.85f,
+            SsaoIntensity = 1.65f,
+            SsaoPower = 1.35f,
+            SsaoDetail = 0.65f,
+            SsilEnabled = true,
+            SsilRadius = 4.5f,
+            SsilIntensity = 0.42f,
             FogEnabled = true,
-            FogLightColor = new Color(0.64f, 0.78f, 0.88f),
-            FogDensity = 0.0009f,
+            FogLightColor = new Color(0.68f, 0.82f, 0.92f),
+            FogDensity = 0.00075f,
+            FogAerialPerspective = 0.32f,
             GlowEnabled = true,
-            GlowIntensity = 0.28f,
-            GlowBloom = 0.10f,
+            GlowIntensity = 0.32f,
+            GlowBloom = 0.14f,
+            GlowHdrThreshold = 1.05f,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
         };
         var lightingRoot = new Node3D { Name = "SharedLighting" };
@@ -98,23 +111,25 @@ public static class WorldBuilder
 
         var sun = new DirectionalLight3D
         {
-            LightColor = new Color(1.0f, 0.94f, 0.82f),
-            LightEnergy = 1.04f,
+            LightColor = new Color(1.0f, 0.93f, 0.80f),
+            LightEnergy = 1.18f,
             ShadowEnabled = true,
-            ShadowBlur = 1.6f,
-            ShadowNormalBias = 1.4f,
-            DirectionalShadowMaxDistance = 280f,
+            ShadowBlur = 1.4f,
+            ShadowNormalBias = 1.25f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
+            DirectionalShadowMaxDistance = 300f,
+            DirectionalShadowBlendSplits = true,
         };
-        sun.RotationDegrees = new Vector3(-46f, -34f, 0f);
+        sun.RotationDegrees = new Vector3(-44f, -34f, 0f);
         lightingRoot.AddChild(sun);
 
         var rimFill = new DirectionalLight3D
         {
-            LightColor = new Color(0.54f, 0.72f, 0.92f),
-            LightEnergy = 0.26f,
+            LightColor = new Color(0.52f, 0.74f, 0.96f),
+            LightEnergy = 0.24f,
             ShadowEnabled = false,
         };
-        rimFill.RotationDegrees = new Vector3(-28f, 146f, 0f);
+        rimFill.RotationDegrees = new Vector3(-26f, 146f, 0f);
         lightingRoot.AddChild(rimFill);
 
         // 2. High-resolution 1.0m splatted terrain mesh (carving smooth continuous riverbeds under ALL 4 bridges!)
@@ -142,9 +157,11 @@ public static class WorldBuilder
         var (riceSprouts, riceMature, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter)
             = BuildFarmlandWaterwheelAndSouthBay(root, lakeWaterMat, font);
 
-        // 8. Region E & F: Southeast Bamboo Grove, Shoreline Ecology (Boulders/Reeds), Corner Wonders & Forested Mountain Ring
+        // 8. Region E & F: Southeast Bamboo Grove, Shoreline Ecology, Meadow Grass/Wildflowers, Forested Mountains & Drifting Petals!
         BuildBambooGroveAndMountainWonders(root, font);
         BuildShorelineEcology(root);
+        BuildMeadowGrassFlowersAndForest(root);
+        BuildDriftingBlossomPetals(root);
 
         // 9. All 11 ancient residents placed cleanly at ground elevation across the basin
         BuildResidents(root, font);
@@ -390,10 +407,7 @@ public static class WorldBuilder
             Roughness = 0.6f,
         };
 
-        // 1. NORTHEAST GRAND MULTI-STREAM WATERFALL (prominently facing SSW into the emerald plunge pool!)
-        AddWaterPlane(parent, new Vector3(64f, 12.6f, -29f), new Vector2(18f, 9f), waterMat);
-        AddWaterPlane(parent, new Vector3(60f, 8.8f, -24f), new Vector2(16f, 6f), waterMat);
-
+        // 1. NORTHEAST GRAND MULTI-STREAM WATERFALL (cascading cleanly out of the cliff gorge!)
         (Vector3 pos, Vector2 size, float yaw)[] neFalls =
         [
             (new Vector3(53.5f, 5.2f, -20.5f), new Vector2(5.4f, 12.2f), -0.22f),
@@ -412,8 +426,7 @@ public static class WorldBuilder
         }
         AddWaterfallSplash(parent, new Vector3(58.5f, WorldTerrain.WaterLevel + 0.12f, -18.5f), radius: 4.8f, mistMat);
 
-        // 2. NORTHWEST HIGH WATERFALL (prominent tall white cascade plunging into the North Lake Bay!)
-        AddWaterPlane(parent, new Vector3(-49f, 14.5f, -57f), new Vector2(10f, 7f), waterMat);
+        // 2. NORTHWEST HIGH WATERFALL (prominent tall white cascade out of the NW cliff!)
         parent.AddChild(new MeshInstance3D
         {
             Position = new Vector3(-47.5f, 7.2f, -51.5f),
@@ -804,7 +817,10 @@ public static class WorldBuilder
         // West Shore Waterfront Pavilions & Stepped Stone Jetty (-70, -28)
         PlaceBlenderAsset(parent, "mortal_inn", new Vector3(-71f, 1.45f, -28.5f), 0.65f, Vector3.One * 1.02f);
         PlaceBlenderAsset(parent, "roadside_pavilion", new Vector3(-65.5f, 1.35f, -24.5f), 0.55f, Vector3.One * 0.95f);
-        AddBox(parent, new Vector3(-62.5f, 0.45f, -21.5f), new Vector3(4.5f, 1.6f, 2.8f), MakeMat(new Color(0.68f, 0.70f, 0.68f), 0.85f));
+        var jettyStone = ArtKit.CreateCourtyardStoneMat(new Vector2(2.2f, 1.6f));
+        AddBox(parent, new Vector3(-63.2f, 0.72f, -22.2f), new Vector3(3.4f, 1.2f, 2.8f), jettyStone);
+        AddBox(parent, new Vector3(-61.8f, 0.36f, -21.2f), new Vector3(2.8f, 0.9f, 2.4f), jettyStone);
+        AddBox(parent, new Vector3(-60.6f, 0.04f, -20.4f), new Vector3(2.4f, 0.6f, 2.2f), jettyStone);
         AddFloatingShip("canopy_boat", new Vector3(-58.5f, wy, -22.5f), 0.95f, 0.95f, 6.1f);
 
         // Floating Lotus Clusters around the West Lake & South Creek Bay
@@ -907,37 +923,35 @@ public static class WorldBuilder
                 AddWaterPlane(g, new Vector3(0, 0.125f, 0), new Vector2(w - 0.25f, d - 0.25f), paddySheenMat);
             }
 
-            // Populate dense 3D crop stalks/shoots/cabbages respecting curved river clearance!
+            // Populate lush velvety 3D crop sheaves (dense overlapping arched stalks -> zero spiky sparse gaps!)
             float cosY = MathF.Cos(yaw), sinY = MathF.Sin(yaw);
-            float spacingX = style == 2 ? 0.78f : 0.62f;
-            float spacingZ = style == 2 ? 0.92f : 0.58f;
-            int cols = Math.Max(3, (int)((w - 0.8f) / spacingX));
-            int rows = Math.Max(3, (int)((d - 0.8f) / spacingZ));
+            float spacingX = style == 2 ? 0.74f : 0.48f;
+            float spacingZ = style == 2 ? 0.88f : 0.46f;
+            int cols = Math.Max(4, (int)((w - 0.6f) / spacingX));
+            int rows = Math.Max(4, (int)((d - 0.6f) / spacingZ));
 
             for (int r = 0; r < rows; r++)
             {
-                float lz = -d * 0.5f + 0.55f + (d - 1.1f) * (r / (float)Math.Max(1, rows - 1));
+                float lz = -d * 0.5f + 0.42f + (d - 0.84f) * (r / (float)Math.Max(1, rows - 1));
                 if (style == 2)
                 {
-                    // Sculpted raised soil furrow ridge for vegetable beds
-                    AddBox(g, new Vector3(0, 0.14f, lz), new Vector3(w - 0.7f, 0.14f, 0.44f), soilMat);
+                    AddBox(g, new Vector3(0, 0.14f, lz), new Vector3(w - 0.65f, 0.15f, 0.46f), soilMat);
                 }
                 for (int c = 0; c < cols; c++)
                 {
-                    float lx = -w * 0.5f + 0.55f + (w - 1.1f) * (c / (float)Math.Max(1, cols - 1));
-                    lx += (float)(rng.NextDouble() - 0.5) * 0.18f;
+                    float lx = -w * 0.5f + 0.42f + (w - 0.84f) * (c / (float)Math.Max(1, cols - 1));
+                    lx += (float)(rng.NextDouble() - 0.5) * 0.16f;
                     float lzj = lz + (float)(rng.NextDouble() - 0.5) * 0.14f;
 
-                    // Convert local plot point to world space
                     float wx = px + lx * cosY + lzj * sinY;
                     float wz = pz - lx * sinY + lzj * cosY;
                     if (WorldTerrain.SignedWaterDistance(wx, wz) < 1.25f) continue;
 
-                    float sc = 0.82f + (float)rng.NextDouble() * 0.38f;
+                    float sc = 0.88f + (float)rng.NextDouble() * 0.34f;
                     float rotY = (float)(rng.NextDouble() * MathF.PI * 2f);
-                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.16f, rotY, (float)(rng.NextDouble() - 0.5) * 0.16f))
-                                     .Scaled(new Vector3(sc, sc * (style == 1 ? 1.15f : 0.92f), sc));
-                    float cyY = py + (style == 2 ? 0.24f : 0.12f);
+                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.12f, rotY, (float)(rng.NextDouble() - 0.5) * 0.12f))
+                                     .Scaled(new Vector3(sc, sc * (style == 1 ? 1.12f : 0.90f), sc));
+                    float cyY = py + (style == 2 ? 0.24f : 0.10f);
                     var xf = new Transform3D(basis, new Vector3(wx, cyY, wz));
 
                     if (style == 1) goldTransforms.Add(xf);
@@ -959,13 +973,13 @@ public static class WorldBuilder
             }
         }
 
-        // Render all thousands of 3D golden stalks, emerald shoots & cabbages in just 3 ultra-fast MultiMeshInstance3D calls!
-        AddCropMultiMesh(parent, "GoldenRiceMultiMesh", BuildTuftMesh(0.35f, 0.88f),
-            ArtKit.CreateFoliageMat(new Color(0.86f, 0.66f, 0.14f), new Color(1.0f, 0.90f, 0.36f), windStrength: 0.065f), goldTransforms);
-        AddCropMultiMesh(parent, "EmeraldPaddyMultiMesh", BuildTuftMesh(0.28f, 0.64f),
-            ArtKit.CreateFoliageMat(new Color(0.22f, 0.54f, 0.14f), new Color(0.48f, 0.78f, 0.24f), windStrength: 0.050f), greenTransforms);
-        AddCropMultiMesh(parent, "VegetableMultiMesh", new SphereMesh { Radius = 0.24f, Height = 0.30f, RadialSegments = 8, Rings = 5 },
-            MakeMat(new Color(0.24f, 0.56f, 0.22f), 0.78f), vegTransforms);
+        // Render dense velvety drooping rice sheaves & leafy vegetables in 3 ultra-fast MultiMeshInstance3D draw calls!
+        AddCropMultiMesh(parent, "GoldenRiceMultiMesh", BuildArchedSheafMesh(0.42f, 0.76f, droop: 0.28f),
+            ArtKit.CreateFoliageMat(new Color(0.76f, 0.56f, 0.14f), new Color(1.00f, 0.88f, 0.34f), windStrength: 0.075f), goldTransforms);
+        AddCropMultiMesh(parent, "EmeraldPaddyMultiMesh", BuildArchedSheafMesh(0.36f, 0.56f, droop: 0.18f),
+            ArtKit.CreateFoliageMat(new Color(0.20f, 0.48f, 0.14f), new Color(0.56f, 0.82f, 0.26f), windStrength: 0.055f), greenTransforms);
+        AddCropMultiMesh(parent, "VegetableMultiMesh", new SphereMesh { Radius = 0.25f, Height = 0.28f, RadialSegments = 8, Rings = 5 },
+            MakeMat(new Color(0.22f, 0.54f, 0.20f), 0.78f), vegTransforms);
 
         // Rustic Thatched Field Shelters (2田间茅草凉棚) & Golden Haystacks tucked along farmland paths!
         foreach (var (sx, sz, yaw) in new[] { (11.5f, 33.5f, 0.25f), (33.0f, 27.5f, -0.45f) })
@@ -1051,30 +1065,159 @@ public static class WorldBuilder
         return (riceSprouts, riceMature, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter);
     }
 
-    private static ArrayMesh BuildTuftMesh(float radius, float height)
+    private static ArrayMesh BuildArchedSheafMesh(float spread, float height, float droop)
     {
-        // Crossed 3-blade stylized rice tuft mesh (crisp volume from every isometric angle, tiny vertex count!)
+        // Soft, drooping 5-frond arched rice sheaf (fans gently outward like heavy sunlit grain ears — zero spiky cones!)
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        for (int b = 0; b < 3; b++)
+        const int fronds = 5;
+        for (int b = 0; b < fronds; b++)
         {
-            float ang = b * (MathF.PI / 3f);
-            float dx = MathF.Cos(ang) * radius;
-            float dz = MathF.Sin(ang) * radius;
-            var bl = new Vector3(-dx, 0f, -dz);
-            var br = new Vector3(dx, 0f, dz);
-            var tip = new Vector3(dx * 0.28f, height, dz * 0.28f);
-            // Front & back faces
-            st.SetUV(new Vector2(0, 1)); st.AddVertex(bl);
-            st.SetUV(new Vector2(1, 1)); st.AddVertex(br);
-            st.SetUV(new Vector2(0.5f, 0)); st.AddVertex(tip);
+            float ang = b * (MathF.PI * 2f / fronds);
+            float dx = MathF.Cos(ang);
+            float dz = MathF.Sin(ang);
+            float px = -dz * (spread * 0.28f);
+            float pz = dx * (spread * 0.28f);
 
-            st.SetUV(new Vector2(1, 1)); st.AddVertex(br);
-            st.SetUV(new Vector2(0, 1)); st.AddVertex(bl);
-            st.SetUV(new Vector2(0.5f, 0)); st.AddVertex(tip);
+            var baseL = new Vector3(-px, 0f, -pz);
+            var baseR = new Vector3(px, 0f, pz);
+            var midL = new Vector3(dx * spread * 0.45f - px * 0.85f, height * 0.68f, dz * spread * 0.45f - pz * 0.85f);
+            var midR = new Vector3(dx * spread * 0.45f + px * 0.85f, height * 0.68f, dz * spread * 0.45f + pz * 0.85f);
+            var tip = new Vector3(dx * spread * 1.05f, height - droop, dz * spread * 1.05f);
+
+            // Lower quad (UV.y: 1.0 at root -> 0.42 at bend)
+            st.SetUV(new Vector2(0, 1.0f)); st.AddVertex(baseL);
+            st.SetUV(new Vector2(1, 1.0f)); st.AddVertex(baseR);
+            st.SetUV(new Vector2(1, 0.42f)); st.AddVertex(midR);
+
+            st.SetUV(new Vector2(0, 1.0f)); st.AddVertex(baseL);
+            st.SetUV(new Vector2(1, 0.42f)); st.AddVertex(midR);
+            st.SetUV(new Vector2(0, 0.42f)); st.AddVertex(midL);
+
+            // Upper drooping grain ear triangle (UV.y: 0.42 -> 0.0 at sunlit tip!)
+            st.SetUV(new Vector2(0, 0.42f)); st.AddVertex(midL);
+            st.SetUV(new Vector2(1, 0.42f)); st.AddVertex(midR);
+            st.SetUV(new Vector2(0.5f, 0.0f)); st.AddVertex(tip);
         }
         st.GenerateNormals();
         return st.Commit();
+    }
+
+    private static ArrayMesh BuildTuftMesh(float radius, float height) => BuildArchedSheafMesh(radius, height, droop: height * 0.16f);
+
+    // =========================================================================
+    // 8C. LUSH MEADOW GRASS, WILDFLOWERS, FORESTED HILLS & DRIFTING PETALS
+    // =========================================================================
+    private static void BuildMeadowGrassFlowersAndForest(Node3D parent)
+    {
+        var grassTransforms = new List<Transform3D>(3500);
+        var whiteFlowerXfs = new List<Transform3D>(300);
+        var goldFlowerXfs = new List<Transform3D>(300);
+        var hillCanopyDark = new List<Transform3D>(250);
+        var hillCanopyLight = new List<Transform3D>(250);
+        var rng = new Random(888);
+
+        for (float x = -74f; x <= 76f; x += 2.1f)
+        {
+            for (float z = -54f; z <= 68f; z += 2.1f)
+            {
+                // Keep Walled City interior, Harbor Quay, Bridges & core roads tidy
+                if (x >= -37.5f && x <= 37.5f && z >= -75.5f && z <= -16.5f) continue;
+                if (x >= -53.0f && x <= -21.0f && z >= -14.0f && z <= 17.0f) continue;
+                if (WorldTerrain.IsOnBridge(x, z) || WorldTerrain.IsOnPier(x, z)) continue;
+                if (x >= -1f && x <= 42f && z >= 0f && z <= 42f) continue; // Don't clutter inside rice paddies
+                if (DistanceToRoads(x, z) < 1.1f) continue;
+
+                float wd = WorldTerrain.SignedWaterDistance(x, z);
+                if (wd < 1.1f) continue;
+
+                float jx = x + (float)(rng.NextDouble() - 0.5) * 1.5f;
+                float jz = z + (float)(rng.NextDouble() - 0.5) * 1.5f;
+                float y = WorldTerrain.GetTerrainMeshHeight(jx, jz);
+                if (y > 9.0f) continue;
+
+                if (rng.NextDouble() < 0.62)
+                {
+                    float s = 0.65f + (float)rng.NextDouble() * 0.60f;
+                    var b = Basis.FromEuler(new Vector3(0, (float)rng.NextDouble() * 6.28f, 0))
+                                 .Scaled(new Vector3(s, s * 0.85f, s));
+                    grassTransforms.Add(new Transform3D(b, new Vector3(jx, y - 0.02f, jz)));
+                }
+                if (rng.NextDouble() < 0.085)
+                {
+                    float s = 0.75f + (float)rng.NextDouble() * 0.55f;
+                    var b = Basis.FromEuler(new Vector3(0, (float)rng.NextDouble() * 6.28f, 0))
+                                 .Scaled(new Vector3(s, s, s));
+                    var xf = new Transform3D(b, new Vector3(jx, y + 0.14f, jz));
+                    if (rng.NextDouble() < 0.55) whiteFlowerXfs.Add(xf);
+                    else goldFlowerXfs.Add(xf);
+                }
+            }
+        }
+
+        // Clothe the surrounding mountain basin ridges & slopes with rich layered forest canopies!
+        for (float x = -104f; x <= 104f; x += 6.2f)
+        {
+            for (float z = -98f; z <= 82f; z += 6.2f)
+            {
+                bool onOuterSlope = MathF.Abs(x) > 74f || z < -74f || (x > 52f && z < -18f) || (x < -46f && z < -46f);
+                if (!onOuterSlope) continue;
+                float wd = WorldTerrain.SignedWaterDistance(x, z);
+                if (wd < 1.5f) continue;
+
+                float jx = x + (float)(rng.NextDouble() - 0.5) * 3.8f;
+                float jz = z + (float)(rng.NextDouble() - 0.5) * 3.8f;
+                float y = WorldTerrain.GetTerrainMeshHeight(jx, jz);
+                if (y < 1.2f || y > 18.5f) continue;
+
+                float s = 1.6f + (float)rng.NextDouble() * 1.9f;
+                var b = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.2f, (float)rng.NextDouble() * 6.28f, 0))
+                             .Scaled(new Vector3(s * 1.15f, s * 0.78f, s * 1.10f));
+                var xf = new Transform3D(b, new Vector3(jx, y + s * 0.45f, jz));
+                if (rng.NextDouble() < 0.55) hillCanopyDark.Add(xf);
+                else hillCanopyLight.Add(xf);
+            }
+        }
+
+        AddCropMultiMesh(parent, "MeadowGrassMultiMesh", BuildArchedSheafMesh(0.32f, 0.44f, droop: 0.10f),
+            ArtKit.CreateFoliageMat(new Color(0.22f, 0.46f, 0.16f), new Color(0.46f, 0.74f, 0.24f), windStrength: 0.055f), grassTransforms);
+
+        var bloomMesh = new SphereMesh { Radius = 0.12f, Height = 0.14f, RadialSegments = 6, Rings = 4 };
+        AddCropMultiMesh(parent, "WhiteWildflowers", bloomMesh, MakeMat(new Color(0.98f, 0.96f, 0.88f), 0.70f), whiteFlowerXfs);
+        AddCropMultiMesh(parent, "GoldWildflowers", bloomMesh, MakeMat(new Color(0.98f, 0.84f, 0.28f), 0.70f), goldFlowerXfs);
+
+        var treeBlob = new SphereMesh { Radius = 1.25f, Height = 1.9f, RadialSegments = 9, Rings = 6 };
+        AddCropMultiMesh(parent, "HillsideForestDark", treeBlob, MakeMat(new Color(0.16f, 0.36f, 0.16f), 0.88f), hillCanopyDark);
+        AddCropMultiMesh(parent, "HillsideForestLight", treeBlob, MakeMat(new Color(0.28f, 0.50f, 0.18f), 0.86f), hillCanopyLight);
+    }
+
+    private static void BuildDriftingBlossomPetals(Node3D parent)
+    {
+        var proc = new ParticleProcessMaterial
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(48f, 4f, 44f),
+            Direction = new Vector3(0.75f, -0.35f, 0.35f),
+            Spread = 24f,
+            InitialVelocityMin = 1.0f,
+            InitialVelocityMax = 2.1f,
+            Gravity = new Vector3(0, -0.18f, 0),
+            ScaleMin = 0.12f,
+            ScaleMax = 0.24f,
+            Color = new Color(1.0f, 0.76f, 0.86f, 0.82f),
+        };
+        var petalMesh = new PlaneMesh { Size = new Vector2(0.45f, 0.30f) };
+        petalMesh.Material = MakeMat(new Color(1.0f, 0.78f, 0.88f), 0.45f, emission: new Color(0.96f, 0.68f, 0.80f), emissionEnergy: 0.25f);
+        parent.AddChild(new GpuParticles3D
+        {
+            Name = "DriftingBlossomPetals",
+            Position = new Vector3(0f, 11f, -24f),
+            Amount = 140,
+            Lifetime = 9.0f,
+            Preprocess = 4.0f,
+            ProcessMaterial = proc,
+            DrawPass1 = petalMesh,
+        });
     }
 
     private static void AddCropMultiMesh(Node3D parent, string name, Mesh mesh, Material mat, List<Transform3D> transforms)
