@@ -7,6 +7,7 @@ drives smooth walk cycles, idle breathing, sword slashes, and cape/hair sway:
   2. char_cultivator.glb  (雪山剑修 · 交领仙袍 + 广袖披帛 + 玉冠长发 + 雕花汉剑)
   3. char_resident.glb    (凡居居民 · 市井长衫)
   4. boss_golem.glb       (演武石傀 · 符文玄石傀儡)
+  5. props/sword_scabbard.glb (斜挂背后的汉剑鞘)
 """
 
 import math
@@ -327,6 +328,33 @@ def build_jian_sword(parent, mat_dark, mat_gold, mat_steel, mat_glow):
     return sword
 
 
+def build_sword_scabbard():
+    clear_scene()
+    root = make_pivot("Scabbard")
+    leather = make_mat("ScabbardLeather", (0.12, 0.08, 0.055), roughness=0.74)
+    bronze = make_mat("ScabbardBronze", (0.52, 0.34, 0.13), roughness=0.42, metallic=0.62)
+    # Match the jian blade's length and cross-section. The grip and guard sit outside the mouth.
+    create_loft(
+        "ScabbardBody",
+        [(0.155, 0, 0, 0.071, 0.033), (0.26, 0, 0, 0.069, 0.031),
+         (0.91, 0, 0, 0.052, 0.029), (1.20, 0, 0, 0.034, 0.023),
+         (1.23, 0, 0, 0.024, 0.017)],
+        leather, sides=12, parent=root, subsurf=0,
+    )
+    for name, start, end, width, depth in [
+        ("ScabbardMouth", 0.142, 0.222, 0.080, 0.043),
+        ("ScabbardBeltBand", 0.31, 0.37, 0.074, 0.039),
+        ("ScabbardTip", 1.13, 1.236, 0.043, 0.030),
+    ]:
+        create_loft(name, [(start, 0, 0, width, depth),
+                           (end, 0, 0, width * 0.86, depth * 0.88)],
+                    bronze, sides=12, parent=root, subsurf=0)
+
+    output_dir = os.path.join(GLB_DIR, "props")
+    os.makedirs(output_dir, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(output_dir, "sword_scabbard.glb"), export_format="GLB")
+
+
 def build_humanoid(stem, style="cultivator"):
     clear_scene()
 
@@ -635,3 +663,4 @@ if __name__ == "__main__":
     build_humanoid("char_cultivator", style="cultivator")
     build_humanoid("char_resident", style="resident")
     build_golem()
+    build_sword_scabbard()

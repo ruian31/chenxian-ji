@@ -17,7 +17,6 @@ public sealed partial class ActorVisual : Node3D
     private Node3D? _rightLeg;
     private Node3D? _leftArm;
     private Node3D? _rightArm;
-    private Node3D? _heldSword;
 
     // Beast-specific articulated animator & live telegraph
     private BeastAnimator? _beastAnim;
@@ -45,10 +44,8 @@ public sealed partial class ActorVisual : Node3D
     private bool _isDummy;
     private bool _isBeast;
     private bool _isDodging;
-    private bool _isAttacking;
     private bool _isFlying;
     private bool _counterReady;
-    private int _comboStep;
     private ActorStage _stage = ActorStage.Idle;
     private float _stageProgress;
     private bool _isDead;
@@ -217,7 +214,7 @@ public sealed partial class ActorVisual : Node3D
         _rightLeg = rig.FindChild("LegR", recursive: true, owned: false) as Node3D;
         _leftArm = rig.FindChild("ArmL", recursive: true, owned: false) as Node3D;
         _rightArm = rig.FindChild("ArmR", recursive: true, owned: false) as Node3D;
-        _heldSword = rig.FindChild("SwordPivot", recursive: true, owned: false) as Node3D;
+        BindSword(rig);
     }
 
     public void ApplySnapshot(ActorSnapshot snap, bool snapImmediate = false)
@@ -234,10 +231,8 @@ public sealed partial class ActorVisual : Node3D
         }
 
         _isDodging = snap.DodgeTimer > 0f;
-        _isAttacking = snap.AttackTimer > 0f;
         _isFlying = snap.IsFlying;
         _counterReady = snap.CounterReady;
-        _comboStep = snap.ComboStep;
         _stage = snap.Stage;
         _stageProgress = snap.StageProgress;
         _isDead = snap.Hp <= 0 || snap.Stage == ActorStage.Dead;
@@ -260,10 +255,14 @@ public sealed partial class ActorVisual : Node3D
             Visible = !_isDead;
         }
 
-        if (!_isDummy && !_isBeast && _lastRealmRank != snap.RealmRank)
+        if (!_isDummy && !_isBeast)
         {
-            _lastRealmRank = snap.RealmRank;
-            RebuildHumanRig(snap.RealmRank);
+            if (_lastRealmRank != snap.RealmRank)
+            {
+                _lastRealmRank = snap.RealmRank;
+                RebuildHumanRig(snap.RealmRank);
+            }
+            UpdateAttackFromSnapshot(snap);
         }
 
         if (_flyingSword is not null) _flyingSword.Visible = _isFlying && !_isDead;
@@ -502,24 +501,12 @@ public sealed partial class ActorVisual : Node3D
         if (_rightLeg is not null) _rightLeg.Rotation = new Vector3(-stride * 0.56f, 0f, 0f);
         if (_leftArm is not null) _leftArm.Rotation = new Vector3(-stride * 0.44f, 0f, _isFlying ? 0.25f : 0.08f);
 
-        if (_rightArm is not null)
-        {
-            if (_isAttacking)
-            {
-                var swingY = _comboStep == 2 ? 0.92f : _comboStep == 3 ? -1.25f : -0.82f;
-                _rightArm.Rotation = new Vector3(-1.45f, swingY, -0.35f);
-            }
-            else
-            {
-                _rightArm.Rotation = new Vector3(stride * 0.36f - 0.14f, 0f, _isFlying ? -0.25f : -0.08f);
-            }
-        }
+        if (_rightArm is not null) _rightArm.Rotation = new Vector3(stride * 0.36f - 0.14f, 0f, _isFlying ? -0.25f : -0.08f);
 
         if (_torso is not null)
         {
-            var twist = _isAttacking ? (_comboStep == 2 ? 0.42f : -0.42f) : stride * 0.08f;
             var lean = _isDodging ? 0.28f : _isFlying ? 0.18f : moving * 0.07f;
-            _torso.Rotation = new Vector3(lean, twist, 0f);
+            _torso.Rotation = new Vector3(lean, stride * 0.08f, 0f);
         }
 
         if (_ponytail is not null)
@@ -540,6 +527,7 @@ public sealed partial class ActorVisual : Node3D
         _modelRoot.Position = new Vector3(0f, (_isDodging ? 0.22f : 0f) + bob, 0f);
         _modelRoot.Rotation = new Vector3(0f, nextYaw, 0f);
         ApplySwimmingPose(dt, moving, nextYaw);
+        AnimateSword(dt, stride, breath);
     }
 
     private void AnimateBeast(float dt, float moving, float nextYaw)

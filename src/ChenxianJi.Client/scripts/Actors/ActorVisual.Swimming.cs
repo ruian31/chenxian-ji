@@ -14,7 +14,7 @@ public sealed partial class ActorVisual
         var targetBlend = _isFlying ? 0f : Mathf.SmoothStep(0.45f, 0.95f, depth);
         _swimBlend = Mathf.MoveToward(_swimBlend, targetBlend, dt * 5f);
 
-        if (_swimBlend == 0f || speed < 0.35f || _isAttacking)
+        if (_swimBlend == 0f || speed < 0.35f || IsSwinging)
             return _targetYaw;
 
         var swimYaw = Mathf.Atan2(movement.X, movement.Y);
@@ -23,8 +23,6 @@ public sealed partial class ActorVisual
 
     private void ApplySwimmingPose(float dt, float moving, float yaw)
     {
-        if (_heldSword is not null) _heldSword.Visible = _swimBlend < 0.6f || _isAttacking;
-
         if (_swimBlend == 0f)
         {
             if (_head is not null) _head.Rotation = Vector3.Zero;
@@ -42,13 +40,13 @@ public sealed partial class ActorVisual
         var armPitch = Mathf.Lerp(-0.65f + 0.35f * pull, -2.95f + 1.65f * pull, propulsion);
         var armSpread = Mathf.Lerp(0.85f + 0.3f * pull, 0.12f + 1.15f * pull, propulsion);
         BlendSwimJoint(_leftArm, new Vector3(armPitch, 0f, -armSpread));
-        if (!_isAttacking) BlendSwimJoint(_rightArm, new Vector3(armPitch, 0f, armSpread));
+        BlendSwimJoint(_rightArm, new Vector3(armPitch, 0f, armSpread));
 
         var kick = Mathf.Sin(_swimPhase * 2f) * Mathf.Lerp(0.12f, 0.28f, propulsion);
         var legSpread = 0.05f + 0.23f * pull * propulsion;
         BlendSwimJoint(_leftLeg, new Vector3(kick, 0f, -legSpread));
         BlendSwimJoint(_rightLeg, new Vector3(-kick, 0f, legSpread));
-        if (!_isAttacking) BlendSwimJoint(_torso, Vector3.Zero);
+        BlendSwimJoint(_torso, Vector3.Zero);
         if (_head is not null) _head.Rotation = new Vector3(-pitch * 0.75f * _swimBlend, 0f, 0f);
 
         // Keep the neck at the waterline and lean around the hips as the stroke extends.
