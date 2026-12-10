@@ -244,13 +244,13 @@ public sealed partial class GameMain : Node3D
         }
         else if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Middle)
+            if (mb.ButtonIndex == MouseButton.Right)
             {
                 _isDraggingCamera = mb.Pressed && !IsAnyModalOpen();
             }
             else if (mb.Pressed)
             {
-                if (mb.ButtonIndex == MouseButton.Right && _hasLocalPlayer && !IsAnyModalOpen())
+                if (mb.ButtonIndex == MouseButton.Middle && _hasLocalPlayer && !IsAnyModalOpen())
                 {
                     if (TryPickMoveDestination(mb.Position, out var destination))
                         _queuedDestination = destination;
@@ -327,7 +327,7 @@ public sealed partial class GameMain : Node3D
         var dt = (float)delta;
         _animTime += dt;
         _net.Poll();
-        _isDraggingCamera &= Input.IsMouseButtonPressed(MouseButton.Middle) && !IsAnyModalOpen();
+        _isDraggingCamera &= Input.IsMouseButtonPressed(MouseButton.Right) && !IsAnyModalOpen();
         AnimateWorld(dt);
 
         if (_loginPanel.Visible)
@@ -1022,7 +1022,7 @@ public sealed partial class GameMain : Node3D
         _elementLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         rightHints.AddChild(_elementLabel);
 
-        var keyHint = CreateLabel("右键寻路 · WASD 移动 · 中键拖动镜头 · F 交互", 12, new Color(0.88f, 0.90f, 0.94f));
+        var keyHint = CreateLabel("中键寻路 · WASD 移动 · 右键拖动镜头 · F 交互", 12, new Color(0.88f, 0.90f, 0.94f));
         keyHint.HorizontalAlignment = HorizontalAlignment.Right;
         keyHint.AddThemeConstantOverride("outline_size", 4);
         keyHint.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
