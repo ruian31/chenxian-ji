@@ -5,6 +5,7 @@ namespace ChenxianJi.Client;
 public static class ArtKit
 {
     private static Shader? _waterShader;
+    private static Shader? _waterfallShader;
     private static Shader? _runeShader;
     private static Shader? _foliageShader;
     private static Shader? _lanternPoolShader;
@@ -23,6 +24,14 @@ public static class ArtKit
         mat.SetShaderParameter("deep_color", deep);
         mat.SetShaderParameter("wave_speed", speed);
         mat.SetShaderParameter("wave_scale", scale);
+        return mat;
+    }
+
+    public static ShaderMaterial CreateWaterfallMat(float speed = 1.45f, float streakScale = 7.5f)
+    {
+        var mat = new ShaderMaterial { Shader = LoadShader(ref _waterfallShader, "res://assets/shaders/waterfall.gdshader") };
+        mat.SetShaderParameter("flow_speed", speed);
+        mat.SetShaderParameter("streak_scale", streakScale);
         return mat;
     }
 
@@ -126,6 +135,19 @@ public static class ArtKit
             "Mat_ClothOchre" => BuildTexturedPbr("plaster_wall", new Color(0.96f, 0.76f, 0.32f), roughness: 0.86f, normalScale: 0.55f),
             "Mat_ClothMadder" => BuildTexturedPbr("plaster_wall", new Color(0.80f, 0.32f, 0.28f), roughness: 0.86f, normalScale: 0.55f),
             "Mat_HempRope" => BuildTexturedPbr("wood_timber", new Color(0.98f, 0.88f, 0.64f), roughness: 0.92f, normalScale: 0.80f),
+            "Mat_CityStone" => BuildTexturedPbr("stone_carved", new Color(0.92f, 0.94f, 0.92f), roughness: 0.86f, normalScale: 1.05f),
+            "Mat_CityCrenel" => BuildTexturedPbr("stone_carved", new Color(1.08f, 1.08f, 1.04f), roughness: 0.82f, normalScale: 0.95f),
+            "Mat_SailCream" => BuildTexturedPbr("plaster_wall", new Color(1.02f, 0.96f, 0.84f), roughness: 0.88f, normalScale: 0.60f),
+            "Mat_BlossomPink" => BuildTexturedPbr("meadow_grass", new Color(1.82f, 1.18f, 1.38f), roughness: 0.78f, normalScale: 0.50f),
+            "Mat_BlossomDeep" => BuildTexturedPbr("meadow_grass", new Color(1.68f, 0.82f, 1.08f), roughness: 0.80f, normalScale: 0.55f),
+            "Mat_MapleRed" => BuildTexturedPbr("meadow_grass", new Color(1.62f, 0.36f, 0.24f), roughness: 0.78f, normalScale: 0.55f),
+            "Mat_MapleOrange" => BuildTexturedPbr("meadow_grass", new Color(1.80f, 0.72f, 0.26f), roughness: 0.78f, normalScale: 0.55f),
+            "Mat_BambooCulm" => BuildTexturedPbr("wood_timber", new Color(0.58f, 0.96f, 0.42f), roughness: 0.54f, normalScale: 0.65f),
+            "Mat_BambooLeaf" => BuildTexturedPbr("meadow_grass", new Color(0.54f, 1.05f, 0.46f), roughness: 0.78f, normalScale: 0.60f),
+            "Mat_CliffRock" => BuildTexturedPbr("stone_carved", new Color(0.76f, 0.80f, 0.82f), roughness: 0.92f, normalScale: 1.15f),
+            "Mat_CliffMoss" => BuildTexturedPbr("meadow_grass", new Color(0.68f, 0.96f, 0.52f), roughness: 0.88f, normalScale: 0.75f),
+            "Mat_LotusLeaf" => BuildTexturedPbr("meadow_grass", new Color(0.46f, 0.94f, 0.52f), roughness: 0.60f, normalScale: 0.50f),
+            "Mat_LotusPetal" => BuildTexturedPbr("plaster_wall", new Color(1.06f, 0.76f, 0.84f), roughness: 0.55f, normalScale: 0.35f),
             _ => null,
         };
 
