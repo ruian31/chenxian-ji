@@ -416,24 +416,7 @@ public static class WorldBuilder
             Roughness = 0.6f,
         };
 
-        // 1. NORTHEAST GRAND MULTI-STREAM WATERFALL (cascading cleanly out of the cliff gorge!)
-        (Vector3 pos, Vector2 size, float yaw)[] neFalls =
-        [
-            (new Vector3(53.5f, 5.2f, -20.5f), new Vector2(5.4f, 12.2f), -0.22f),
-            (new Vector3(59.2f, 5.6f, -21.8f), new Vector2(6.4f, 13.0f), -0.26f),
-            (new Vector3(64.8f, 5.0f, -23.0f), new Vector2(4.2f, 11.6f), -0.32f),
-        ];
-        foreach (var (pos, size, yaw) in neFalls)
-        {
-            parent.AddChild(new MeshInstance3D
-            {
-                Position = pos,
-                Rotation = new Vector3(-0.22f, yaw, 0f),
-                Mesh = new PlaneMesh { Size = size, Orientation = PlaneMesh.OrientationEnum.Z },
-                MaterialOverride = waterfallMat,
-            });
-        }
-        AddWaterfallSplash(parent, new Vector3(58.5f, WorldTerrain.WaterLevel + 0.12f, -18.5f), radius: 4.8f, mistMat);
+        BuildNortheastWaterfall(parent);
 
         // 2. NORTHWEST HIGH WATERFALL (prominent tall white cascade out of the NW cliff!)
         parent.AddChild(new MeshInstance3D
@@ -444,6 +427,156 @@ public static class WorldBuilder
             MaterialOverride = waterfallMat,
         });
         AddWaterfallSplash(parent, new Vector3(-47.0f, WorldTerrain.WaterLevel + 0.12f, -48.5f), radius: 3.4f, mistMat);
+    }
+
+    private static void BuildNortheastWaterfall(Node3D parent)
+    {
+        var waterfall = new Node3D { Name = "NortheastWaterfall" };
+        parent.AddChild(waterfall);
+        PlaceBlenderAsset(waterfall, "basin_cliff_peak", new Vector3(59.8f, -1.7f, -29f), -0.17f,
+            new Vector3(1.22f, 1.10f, 1.02f));
+
+        var impact = new Vector3(57.85f, WorldTerrain.WaterLevel, -20.5f);
+        // The channel starts inside the upper ledge, curls over the rock, and fans out into the pool.
+        (Vector3 Center, float Width)[] profile =
+        [
+            (new(60.0f, 14.7f, -29.9f), 2.25f),
+            (new(59.7f, 13.9f, -26.3f), 2.85f),
+            (new(59.3f, 12.7f, -24.6f), 3.65f),
+            (new(58.8f, 8.1f, -22.7f), 4.40f),
+            (new(58.15f, 3.1f, -21.5f), 4.90f),
+            (impact + new Vector3(0f, 0.30f, 0f), 5.80f),
+            (impact + new Vector3(-0.10f, -0.13f, 0.65f), 6.20f),
+        ];
+        var flowMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/waterfall_cascade.gdshader"),
+            RenderPriority = 1,
+        };
+        waterfall.AddChild(new MeshInstance3D
+        {
+            Name = "Cascade",
+            Position = impact,
+            Mesh = BuildWaterfallMesh(profile, impact),
+            MaterialOverride = flowMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+
+        var foamMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/waterfall_impact.gdshader"),
+            RenderPriority = 2,
+        };
+        waterfall.AddChild(new MeshInstance3D
+        {
+            Name = "PlungePoolFoam",
+            Position = impact + new Vector3(-0.20f, 0.04f, 1.10f),
+            Mesh = new PlaneMesh { Size = new Vector2(10.60f, 7.60f) },
+            MaterialOverride = foamMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        AddWaterfallMist(waterfall, impact);
+    }
+
+    private static ArrayMesh BuildWaterfallMesh((Vector3 Center, float Width)[] profile, Vector3 origin)
+    {
+        const int across = 12;
+        const int stepsPerSegment = 6;
+        int rows = (profile.Length - 1) * stepsPerSegment;
+        var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        for (int row = 0; row <= rows; row++)
+        {
+            int segment = Math.Min(row / stepsPerSegment, profile.Length - 2);
+            float t = (row - segment * stepsPerSegment) / (float)stepsPerSegment;
+            var (from, fromWidth) = profile[segment];
+            var (to, toWidth) = profile[segment + 1];
+            var before = profile[Math.Max(0, segment - 1)].Center;
+            var after = profile[Math.Min(profile.Length - 1, segment + 2)].Center;
+            var center = from.CubicInterpolate(to, before, after, t);
+            float width = Mathf.Lerp(fromWidth, toWidth, t);
+            float progress = row / (float)rows;
+            float curvature = Mathf.Sin(progress * Mathf.Pi);
+            for (int col = 0; col <= across; col++)
+            {
+                float u = col / (float)across;
+                float cross = u * 2f - 1f;
+                float bulge = (1f - cross * cross) * 0.36f * curvature;
+                float fold = Mathf.Sin(u * 29f + progress * 12f) * 0.08f * curvature;
+                surface.SetUV(new Vector2(u, progress));
+                surface.AddVertex(center - origin + new Vector3(cross * width * 0.5f, 0f, bulge + fold));
+
+                if (row == 0 || col == 0) continue;
+                int lowerRight = row * (across + 1) + col;
+                int upperRight = lowerRight - across - 1;
+                surface.AddIndex(upperRight - 1);
+                surface.AddIndex(upperRight);
+                surface.AddIndex(lowerRight - 1);
+                surface.AddIndex(upperRight);
+                surface.AddIndex(lowerRight);
+                surface.AddIndex(lowerRight - 1);
+            }
+        }
+        surface.GenerateNormals();
+        return surface.Commit();
+    }
+
+    private static void AddWaterfallMist(Node3D parent, Vector3 impact)
+    {
+        var mist = new StandardMaterial3D
+        {
+            AlbedoTexture = new GradientTexture2D
+            {
+                Width = 32,
+                Height = 32,
+                Fill = GradientTexture2D.FillEnum.Radial,
+                FillFrom = new Vector2(0.5f, 0.5f),
+                FillTo = new Vector2(1f, 0.5f),
+                Gradient = new Gradient
+                {
+                    Offsets = [0f, 0.40f, 1f],
+                    Colors = [new(0.86f, 0.96f, 0.99f, 0.64f), new(0.86f, 0.96f, 0.99f, 0.26f), new(0.86f, 0.96f, 0.99f, 0f)],
+                },
+            },
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+            BillboardKeepScale = true,
+            VertexColorUseAsAlbedo = true,
+            RenderPriority = 3,
+        };
+        var process = new ParticleProcessMaterial
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(2.25f, 0.08f, 0.30f),
+            Direction = new Vector3(-0.10f, 1f, 0.70f),
+            Spread = 48f,
+            InitialVelocityMin = 0.8f,
+            InitialVelocityMax = 2.6f,
+            Gravity = new Vector3(0, -1.4f, 0),
+            ScaleMin = 0.40f,
+            ScaleMax = 1.15f,
+            ColorRamp = new GradientTexture1D
+            {
+                Gradient = new Gradient
+                {
+                    Offsets = [0f, 0.20f, 0.55f, 1f],
+                    Colors = [new(1f, 1f, 1f, 0f), new(1f, 1f, 1f, 0.68f), new(1f, 1f, 1f, 0.38f), new(1f, 1f, 1f, 0f)],
+                },
+            },
+        };
+        parent.AddChild(new GpuParticles3D
+        {
+            Name = "PlungePoolMist",
+            Position = impact + new Vector3(0f, 0.22f, 0.46f),
+            Amount = 36,
+            Lifetime = 1.45f,
+            Preprocess = 1.45f,
+            VisibilityAabb = new Aabb(new Vector3(-6f, -2f, -3f), new Vector3(12f, 7f, 9f)),
+            ProcessMaterial = process,
+            DrawPass1 = new QuadMesh { Size = new Vector2(2.35f, 1.95f), Material = mist },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
     }
 
     private static void AddWaterfallSplash(Node3D parent, Vector3 center, float radius, StandardMaterial3D mistMat)
