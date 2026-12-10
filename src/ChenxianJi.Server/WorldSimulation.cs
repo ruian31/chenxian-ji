@@ -140,6 +140,8 @@ public sealed partial class ActorState
         BoardedBoatId = BoardedBoatId,
         ComboStep = ComboStep,
         CounterReady = CounterReadyTimer > 0f,
+        Work = GetMortalWorkPose(),
+        WorkProgress = MortalWorkOrder?.PoseProgress(nowSec) ?? 0f,
     };
 
     public PlayerCombatStateMessage ToCombatState() => new()
@@ -289,7 +291,7 @@ public sealed partial class WorldSimulation
     public MortalStateView? GetMortalView(int actorId, string message = "")
     {
         return _actors.TryGetValue(actorId, out var actor)
-            ? actor.Mortal.ToView(_nowSec, message)
+            ? actor.ToMortalView(_nowSec, message)
             : null;
     }
 
@@ -305,18 +307,25 @@ public sealed partial class WorldSimulation
         if (!_actors.TryGetValue(actorId, out var actor))
             return (null, "");
 
-        if (actor.BoardedBoatId != 0)
-            return (actor.Mortal.ToView(_nowSec, ""), "");
+        if (actor.MortalWorkOrder is not null || actor.BoardedBoatId != 0)
+            return (actor.ToMortalView(_nowSec, ""), "");
 
+        var workKind = MortalWork.GetKind(siteId, action);
+        if (workKind != MortalWorkKind.None)
+            return StartMortalWork(actor, workKind);
+
+        var message = ResolveMortalAction(actor, siteId, action);
+        return (actor.ToMortalView(_nowSec, message), message);
+    }
+
+    private string ResolveMortalAction(ActorState actor, string siteId, string action)
+    {
         // Cross-realm merchant trade at Qingxi Ferry Dock: sell wilds beast drop for 25 coins!
         if (siteId == "ferry" && action == "trade-drop")
         {
             var dropEntry = actor.BeastDrops.FirstOrDefault(kv => kv.Value > 0);
             if (string.IsNullOrEmpty(dropEntry.Key))
-            {
-                const string emptyMsg = "行囊里暂无妖兽掉落材料，可去北侧「幽翠灵林」狩猎后再来青溪渡口卖与奇货行商。";
-                return (actor.Mortal.ToView(_nowSec, emptyMsg), emptyMsg);
-            }
+                return "行囊里暂无妖兽掉落材料，可去北侧「幽翠灵林」狩猎后再来青溪渡口卖与奇货行商。";
 
             actor.BeastDrops[dropEntry.Key] = dropEntry.Value - 1;
             if (actor.BeastDrops[dropEntry.Key] <= 0)
@@ -324,8 +333,7 @@ public sealed partial class WorldSimulation
             actor.Mortal.Coins += 25;
             actor.CombatStateDirty = true;
             Emit(actor, ActionKind.Interact, ElementType.Thunder, actor.X, actor.Z, $"+25 铜钱 · 售{dropEntry.Key}");
-            var tradeMsg = $"南商顾青舟爱不释手地收下【{dropEntry.Key} ×1】，当场兑付 25 铜钱！";
-            return (actor.Mortal.ToView(_nowSec, tradeMsg), tradeMsg);
+            return $"南商顾青舟爱不释手地收下【{dropEntry.Key} ×1】，当场兑付 25 铜钱！";
         }
 
         var (ok, message, restoredHp) = MortalRules.Act(actor.Mortal, siteId, action, _nowSec, _rng);
@@ -381,12 +389,20 @@ public sealed partial class WorldSimulation
                 SetNotice($"✦ {actor.Name} 于照灵镜测得「{actor.Mortal.SpiritRoot} · {actor.Mortal.MortalTalent}」！可随时过北桥引气入仙途。");
             }
         }
-        return (actor.Mortal.ToView(_nowSec, message), message);
+        return message;
     }
 
     public void QueueInput(int actorId, ClientInputMessage input)
     {
         if (!_actors.TryGetValue(actorId, out var actor)) return;
+        if (actor.MortalWorkOrder is not null)
+        {
+            if (input.MoveX != 0f || input.MoveZ != 0f || input.Destination is not null
+                || input.Action != ActionKind.None)
+                CancelMortalWork(actor, "作业已中断。");
+            else
+                input.StopMoving = false; // Opening a panel only stops manually requested travel.
+        }
         actor.LastInput = input;
         if (input.StopMoving || input.MoveX != 0f || input.MoveZ != 0f)
         {
@@ -996,6 +1012,8 @@ public sealed partial class WorldSimulation
                 Emit(actor, ActionKind.Interact, ElementType.None, actor.X, actor.Z, "毒伤 -4", colorHex: "#c4e673");
             }
         }
+
+        if (UpdateMortalWork(actor)) return;
 
         var input = actor.LastInput;
         var aimLen = MathF.Sqrt(input.AimX * input.AimX + input.AimZ * input.AimZ);

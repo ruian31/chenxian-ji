@@ -494,13 +494,6 @@ public sealed partial class GameMain : Node3D
             fish.Rotation = new Vector3(0f, MathF.Atan2(-MathF.Sin(orbit) * rx, MathF.Cos(orbit) * rz), 0f);
         }
 
-        if (_sanctuary.FishingFloat.Visible)
-        {
-            _sanctuary.FishingFloat.Position = _sanctuary.FloatRestPos + new Vector3(0f, MathF.Sin(_animTime * 3.4f) * 0.04f, 0f);
-            var phase = (_animTime * 0.55f) % 1f;
-            _sanctuary.FishingRipple.Scale = Vector3.One * (0.5f + phase * 1.4f);
-        }
-
         for (int i = 0; i < _sanctuary.TeaSteamPuffs.Count; i++)
         {
             var puff = _sanctuary.TeaSteamPuffs[i];
@@ -529,23 +522,11 @@ public sealed partial class GameMain : Node3D
         }
 
         AnimateHarborBoats();
-
-        if (_sanctuary.RiverFishingFloat.Visible)
-        {
-            _sanctuary.RiverFishingFloat.Position = _sanctuary.RiverFloatRestPos + new Vector3(0f, MathF.Sin(_animTime * 3.2f) * 0.045f, 0f);
-            var phase = (_animTime * 0.52f) % 1f;
-            _sanctuary.RiverFishingRipple.Scale = Vector3.One * (0.55f + phase * 1.55f);
-        }
     }
 
     private void UpdateMortalWorldVisuals(MortalStateView state)
     {
-        _sanctuary.RiceSprouts.Visible = state.Plot is PlotStage.Dry or PlotStage.Growing;
-        _sanctuary.RiceMature.Visible = state.Plot == PlotStage.Ripe;
-        _sanctuary.FishingFloat.Visible = state.LineInWater;
-        _sanctuary.FishingRipple.Visible = state.LineInWater;
-        _sanctuary.RiverFishingFloat.Visible = state.RiverLineInWater;
-        _sanctuary.RiverFishingRipple.Visible = state.RiverLineInWater;
+        _sanctuary.RiceField.Apply(state);
     }
 
     private bool TryPickMoveDestination(Vector2 screenPosition, out MoveDestination destination)
@@ -752,6 +733,8 @@ public sealed partial class GameMain : Node3D
         if (snap is null) return;
 
         ApplyActiveZoneVisuals(snap.Zone);
+        if (snap.Zone == ZoneId.Sanctuary)
+            _sanctuary.Well.Apply(snap.Actors.FirstOrDefault(actor => actor.Work == MortalWorkKind.DrawWater)?.WorkProgress ?? 0f);
 
         var seenIds = new HashSet<int>();
         ActorSnapshot? localActor = null;
@@ -791,6 +774,7 @@ public sealed partial class GameMain : Node3D
             _vfx.Spawn(_net.IncomingEvents.Dequeue());
 
         _hasLocalPlayer = localActor is not null;
+        if (snap.Zone == ZoneId.Sanctuary) UpdateFishingVisuals(localActor);
         _worldMap.UpdatePlayer(snap.Zone, localActor);
         if (localActor is not null)
         {

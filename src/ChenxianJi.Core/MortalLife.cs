@@ -37,6 +37,7 @@ public sealed class MortalState
     public int Rice { get; set; }
     public int Fish { get; set; }
     public bool Planted { get; set; }
+    public int FarmWorkProgress { get; set; }
     public double RipeAtSec { get; set; }
     public double BiteAtSec { get; set; }
     public double RiverBiteAtSec { get; set; }
@@ -75,6 +76,7 @@ public sealed class MortalState
             Rice = Rice,
             Fish = Fish,
             Plot = stage,
+            FarmWorkProgress = FarmWorkProgress,
             RipeRemainingSec = ripeRem,
             LineInWater = lineInWater,
             BiteRemainingSec = biteRem,
@@ -101,6 +103,8 @@ public sealed class MortalStateView
     public int Rice { get; set; }
     public int Fish { get; set; }
     public PlotStage Plot { get; set; }
+    public int FarmWorkProgress { get; set; }
+    public MortalWorkKind Work { get; set; }
     public int RipeRemainingSec { get; set; }
     public bool LineInWater { get; set; }
     public int BiteRemainingSec { get; set; }
@@ -349,31 +353,28 @@ public static class MortalRules
             }
         }
 
-        var plot = state.GetPlotStage(nowSec);
+        var workError = MortalWork.GetRequirementError(state, MortalWork.GetKind(siteId, action), nowSec);
+        if (workError is not null)
+            return (false, workError, false);
+
         switch ((siteId, action))
         {
             case ("farm", "plant"):
-                if (plot != PlotStage.Empty || state.Seeds <= 0)
-                    return (false, "空田和稻种齐备后才可播种。", false);
                 state.Seeds--;
                 state.Planted = true;
+                state.FarmWorkProgress = 0;
                 state.RipeAtSec = 0;
                 return (true, "已播下稻种，请接着浇水。", false);
 
             case ("farm", "water"):
-                if (plot != PlotStage.Dry)
-                    return (false, "只有刚播种的稻田需要浇水。", false);
                 state.RipeAtSec = nowSec + RiceGrowSeconds;
                 return (true, $"浇水完成！约 {(int)RiceGrowSeconds} 秒后稻穗成熟，可先去荷塘或集市逛逛。", false);
 
             case ("farm", "harvest"):
-                if (plot != PlotStage.Ripe)
-                    return (false, "稻谷还未成熟，再等片刻。", false);
-                if (state.Rice > 96)
-                    return (false, "稻谷袋已满，先去集市卖掉一些。", false);
                 state.Rice += 3;
                 state.Seeds = Math.Min(99, state.Seeds + 1);
                 state.Planted = false;
+                state.FarmWorkProgress = 0;
                 state.RipeAtSec = 0;
                 var firstHarvest = !state.CompletedTasks.Contains("farm");
                 if (firstHarvest) state.Coins += 6;
@@ -432,18 +433,10 @@ public static class MortalRules
                 return (true, "已领取木作包裹，请送到东南面的「木作工棚」。", false);
 
             case ("fishing", "cast"):
-                if (state.BiteAtSec > 0)
-                    return (false, "鱼线已经在水里了。", false);
-                if (state.Fish >= 99)
-                    return (false, "鱼篓已满，先去集市卖掉一些。", false);
                 state.BiteAtSec = nowSec + FishBiteSeconds;
                 return (true, "已抛竿入塘，留意浮漂动静……", false);
 
             case ("fishing", "reel"):
-                if (state.BiteAtSec <= 0)
-                    return (false, "请先抛竿。", false);
-                if (nowSec < state.BiteAtSec)
-                    return (false, "鱼还没咬钩，再耐着性子等一息。", false);
                 state.BiteAtSec = 0;
                 state.Fish++;
                 Complete("fishing");
@@ -502,7 +495,7 @@ public static class MortalRules
                 return (true, rumor, false);
 
             case ("well", "draw-water"):
-                var extraTip = plot == PlotStage.Dry ? "（南畦稻田正待浇水，这井水甘冽正好用得上。）" : "";
+                var extraTip = state.GetPlotStage(nowSec) == PlotStage.Dry ? "（南畦稻田正待浇水，这井水甘冽正好用得上。）" : "";
                 return (true, $"吱呀摇起辘轳，汲得一桶清冽山泉井水，掬水洗尘，气血回满。{extraTip}", true);
 
             case ("mill", "grind"):
@@ -563,18 +556,10 @@ public static class MortalRules
                 return (true, "青溪渡口水路收走鲜鱼 ×1，实得 10 铜钱！", false);
 
             case ("river_fishing", "cast"):
-                if (state.RiverBiteAtSec > 0)
-                    return (false, "江湾鱼线已经在深水里了，耐心留意浮漂动静。", false);
-                if (state.Fish >= 98)
-                    return (false, "鱼篓快满了，先去渡口或集市卖掉一些鲜鱼。", false);
                 state.RiverBiteAtSec = nowSec + FishBiteSeconds;
                 return (true, "已在江湾钓栈抛竿入深水，水面波光潋滟……", false);
 
             case ("river_fishing", "reel"):
-                if (state.RiverBiteAtSec <= 0)
-                    return (false, "请先在江湾钓栈抛竿。", false);
-                if (nowSec < state.RiverBiteAtSec)
-                    return (false, "水下大鱼还在试饵，再稳住心神等片刻。", false);
                 state.RiverBiteAtSec = 0;
                 state.Fish = Math.Min(99, state.Fish + 2);
                 Complete("river_fishing");

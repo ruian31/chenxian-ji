@@ -157,7 +157,7 @@ def torus(loc, major_r, minor_r, mat, rot=(0.0, 0.0, 0.0), segs=24, minor_segs=8
     return o
 
 
-def apply_box_uvs_and_merge():
+def apply_box_uvs_and_merge(parts=None):
     mesh_objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
 
@@ -177,11 +177,20 @@ def apply_box_uvs_and_merge():
             bpy.data.objects.remove(o, do_unlink=True)
 
     by_mat = {}
+    moving_parts = {obj.name: part for part, (_, objects) in (parts or {}).items() for obj in objects}
     for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
         mname = o.data.materials[0].name if o.data.materials else "Default"
-        by_mat.setdefault(mname, []).append(o)
+        by_mat.setdefault((moving_parts.get(o.name), mname), []).append(o)
 
-    for mname, group in by_mat.items():
+    pivots = {}
+    for part, (origin, _) in (parts or {}).items():
+        pivot = bpy.data.objects.new(part, None)
+        bpy.context.collection.objects.link(pivot)
+        pivot.location = origin
+        pivots[part] = pivot
+    bpy.context.view_layer.update()
+
+    for (part, mname), group in by_mat.items():
         bpy.ops.object.select_all(action="DESELECT")
         for o in group:
             o.select_set(True)
@@ -211,9 +220,14 @@ def apply_box_uvs_and_merge():
         bm.to_mesh(merged.data)
         bm.free()
 
+        if part is not None:
+            world = merged.matrix_world.copy()
+            merged.parent = pivots[part]
+            merged.matrix_world = world
 
-def save_and_export(stem: str):
-    apply_box_uvs_and_merge()
+
+def save_and_export(stem: str, parts=None):
+    apply_box_uvs_and_merge(parts)
     blend_path = os.path.join(BLEND_DIR, f"{stem}.blend")
     glb_path = os.path.join(GLB_DIR, f"{stem}.glb")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
@@ -372,6 +386,43 @@ def build_dougong(loc, mats):
     box((x, y, z + 0.08), (0.20, 0.50, 0.08), mats["crimson"], bevel=0.01)
     box((x, y, z + 0.16), (0.62, 0.24, 0.09), mats["darkwood"], bevel=0.01)
 
+
+def build_village_well():
+    clear_scene()
+    mats = palette()
+    # Circular flagstone apron
+    cyl((0, 0, 0.05), 1.65, 0.10, mats["coping"], verts=16, bevel=0.015)
+    # Stone well rim (outer wall + dark water inside + coping ring)
+    cyl((0, 0, 0.46), 0.88, 0.78, mats["granite"], verts=16, bevel=0.025)
+    torus((0, 0, 0.86), 0.80, 0.13, mats["coping"], segs=20, minor_segs=8)
+    cyl((0, 0, 0.58), 0.66, 0.10, mats["water_dark"], verts=14, bevel=0.0)
+    # Twin timber A-frame posts supporting windlass & pitched wooden canopy
+    for sx in (-0.98, 0.98):
+        box((sx, 0, 1.18), (0.14, 0.16, 2.20), mats["darkwood"], bevel=0.012)
+        box((sx, 0, 0.26), (0.28, 0.28, 0.32), mats["granite"], bevel=0.015)
+    # Windlass axle roller + coiled hemp rope + iron hand-crank
+    crank = [
+        cyl((0, 0, 1.54), 0.09, 1.98, mats["planks"], verts=10, bevel=0.008, rot=(0, math.pi * 0.5, 0)),
+        cyl((0, 0, 1.54), 0.12, 0.52, mats["rope"], verts=12, bevel=0.008, rot=(0, math.pi * 0.5, 0)),
+        box((1.12, 0, 1.54), (0.18, 0.05, 0.05), mats["iron"], bevel=0.004),
+        box((1.20, 0, 1.38), (0.05, 0.05, 0.36), mats["iron"], bevel=0.004),
+        cyl((1.30, 0, 1.22), 0.032, 0.22, mats["planks"], verts=8, bevel=0.004, rot=(0, math.pi * 0.5, 0)),
+    ]
+    rope = cyl((0, 0, 1.24), 0.018, 0.58, mats["rope"], verts=6, bevel=0.0)
+    bucket = [
+        cyl((0, 0, 0.96), 0.17, 0.28, mats["planks"], verts=10, bevel=0.008),
+        torus((0, 0, 0.88), 0.175, 0.014, mats["iron"], segs=14, minor_segs=5),
+    ]
+    # Spare wooden bucket beside well
+    cyl((1.05, -0.78, 0.26), 0.19, 0.32, mats["planks"], verts=10, bevel=0.008)
+    cyl((1.05, -0.78, 0.38), 0.16, 0.04, mats["water_dark"], verts=10, bevel=0.0)
+    # Small curved wooden-shingle roof over well
+    build_curved_roof(2.25, 1.50, 2.24, mats["roof_tea_a"], mats["roof_tea_b"], mats["gold"], mats["darkwood"], mats["darkwood"], rise=0.64, ribs=9, with_gold=False, lift_corner=0.10)
+    save_and_export("village_well", {
+        "WellCrank": ((0, 0, 1.54), crank),
+        "WellRope": ((0, 0, 1.54), [rope]),
+        "WellBucket": ((0, 0, 0.96), bucket),
+    })
 
 def build_all():
     # =========================================================================
@@ -588,34 +639,7 @@ def build_all():
     # =========================================================================
     # 4. 辘轳古井 (village_well) — Ancient Stone Crank-Pulley Well
     # =========================================================================
-    clear_scene()
-    mats = palette()
-    # Circular flagstone apron
-    cyl((0, 0, 0.05), 1.65, 0.10, mats["coping"], verts=16, bevel=0.015)
-    # Stone well rim (outer wall + dark water inside + coping ring)
-    cyl((0, 0, 0.46), 0.88, 0.78, mats["granite"], verts=16, bevel=0.025)
-    torus((0, 0, 0.86), 0.80, 0.13, mats["coping"], segs=20, minor_segs=8)
-    cyl((0, 0, 0.58), 0.66, 0.10, mats["water_dark"], verts=14, bevel=0.0)
-    # Twin timber A-frame posts supporting windlass & pitched wooden canopy
-    for sx in (-0.98, 0.98):
-        box((sx, 0, 1.18), (0.14, 0.16, 2.20), mats["darkwood"], bevel=0.012)
-        box((sx, 0, 0.26), (0.28, 0.28, 0.32), mats["granite"], bevel=0.015)
-    # Windlass axle roller + coiled hemp rope + iron hand-crank
-    cyl((0, 0, 1.54), 0.09, 1.98, mats["planks"], verts=10, bevel=0.008, rot=(0, math.pi * 0.5, 0))
-    cyl((0, 0, 1.54), 0.12, 0.52, mats["rope"], verts=12, bevel=0.008, rot=(0, math.pi * 0.5, 0))
-    box((1.12, 0, 1.54), (0.18, 0.05, 0.05), mats["iron"], bevel=0.004)
-    box((1.20, 0, 1.38), (0.05, 0.05, 0.36), mats["iron"], bevel=0.004)
-    cyl((1.30, 0, 1.22), 0.032, 0.22, mats["planks"], verts=8, bevel=0.004, rot=(0, math.pi * 0.5, 0))
-    # Vertical rope + hanging wooden bucket
-    cyl((0, 0, 1.24), 0.018, 0.58, mats["rope"], verts=6, bevel=0.0)
-    cyl((0, 0, 0.96), 0.17, 0.28, mats["planks"], verts=10, bevel=0.008)
-    torus((0, 0, 0.88), 0.175, 0.014, mats["iron"], segs=14, minor_segs=5)
-    # Spare wooden bucket beside well
-    cyl((1.05, -0.78, 0.26), 0.19, 0.32, mats["planks"], verts=10, bevel=0.008)
-    cyl((1.05, -0.78, 0.38), 0.16, 0.04, mats["water_dark"], verts=10, bevel=0.0)
-    # Small curved wooden-shingle roof over well
-    build_curved_roof(2.25, 1.50, 2.24, mats["roof_tea_a"], mats["roof_tea_b"], mats["gold"], mats["darkwood"], mats["darkwood"], rise=0.64, ribs=9, with_gold=False, lift_corner=0.10)
-    save_and_export("village_well")
+    build_village_well()
 
     # =========================================================================
     # 5. 石磨与晒谷架 (stone_mill) — Ancient Stone Mill & Grain/Chili Drying Rack
@@ -969,4 +993,10 @@ def build_all():
 
 
 if __name__ == "__main__":
-    build_all()
+    import sys
+
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if args == ["village_well"]:
+        build_village_well()
+    else:
+        build_all()

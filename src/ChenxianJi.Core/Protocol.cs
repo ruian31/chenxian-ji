@@ -70,6 +70,8 @@ public sealed class ActorSnapshot
     [JsonPropertyName("boat")] public byte BoardedBoatId { get; set; }
     [JsonPropertyName("cb")] public int ComboStep { get; set; }
     [JsonPropertyName("cr")] public bool CounterReady { get; set; }
+    [JsonPropertyName("wk")] public MortalWorkKind Work { get; set; }
+    [JsonPropertyName("wp")] public float WorkProgress { get; set; }
 }
 
 public sealed class CombatEffectEvent

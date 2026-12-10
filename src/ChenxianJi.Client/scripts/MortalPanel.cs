@@ -17,6 +17,9 @@ public sealed class MortalPanel
     private readonly HFlowContainer _actionsRow;
     private readonly Label _tasksLabel;
     private readonly Label _feedbackLabel;
+    private readonly Dictionary<string, Button> _actionButtons = [];
+    private string _renderedSiteId = "";
+    private bool _isWorking;
     private int _latestBeastDropCount;
 
     public MortalPanel(SystemFont font, Action<string, string> onAction)
@@ -94,6 +97,7 @@ public sealed class MortalPanel
     {
         ActiveSiteId = siteId;
         _latestBeastDropCount = beastDropCount;
+        _feedbackLabel.Text = "";
         Root.Visible = true;
         Refresh(state, beastDropCount);
     }
@@ -112,9 +116,16 @@ public sealed class MortalPanel
         var insightText = state.HasInsight ? $"  |  {state.SpiritRoot}·{state.MortalTalent}" : "";
         _statsLabel.Text = $"铜钱 {state.Coins}   稻种 {state.Seeds}   稻谷 {state.Rice}   鲜鱼 {state.Fish}{insightText}";
 
-        foreach (Node child in _actionsRow.GetChildren())
+        _isWorking = state.Work != MortalWorkKind.None;
+        if (_renderedSiteId != ActiveSiteId)
         {
-            child.QueueFree();
+            foreach (var button in _actionButtons.Values)
+            {
+                _actionsRow.RemoveChild(button);
+                button.QueueFree();
+            }
+            _actionButtons.Clear();
+            _renderedSiteId = ActiveSiteId;
         }
 
         // Check residents first
@@ -135,15 +146,19 @@ public sealed class MortalPanel
                     _titleLabel.Text = "南畦稻田";
                     _descLabel.Text = state.Plot switch
                     {
+                        PlotStage.Empty when state.FarmWorkProgress > 0 => $"已播下 {state.FarmWorkProgress}/{MortalWork.RiceClumpCount} 株稻苗。",
                         PlotStage.Empty => "田里还空着，备好稻种即可播种。",
                         PlotStage.Dry => "稻种已下田，请浇一遍水让稻苗抽芽。",
                         PlotStage.Growing => $"稻苗已饮水，约 {state.RipeRemainingSec} 秒后稻穗金黄成熟。",
+                        PlotStage.Ripe when state.FarmWorkProgress > 0 => $"已收割 {state.FarmWorkProgress}/{MortalWork.RiceClumpCount} 株稻穗。",
                         PlotStage.Ripe => "稻穗沉甸甸的，可以收割入袋了！",
                         _ => "",
                     };
-                    AddActionButton("播种 (1稻种)", "plant", state.Plot == PlotStage.Empty && state.Seeds > 0);
+                    AddActionButton(state.Plot == PlotStage.Empty && state.FarmWorkProgress > 0 ? "继续播种" : "播种 (1稻种)",
+                        "plant", state.Plot == PlotStage.Empty && state.Seeds > 0);
                     AddActionButton("浇水", "water", state.Plot == PlotStage.Dry);
-                    AddActionButton("收割 (+3稻谷)", "harvest", state.Plot == PlotStage.Ripe);
+                    AddActionButton(state.Plot == PlotStage.Ripe && state.FarmWorkProgress > 0 ? "继续收割" : "收割 (+3稻谷)",
+                        "harvest", state.Plot == PlotStage.Ripe && state.Rice <= 96);
                     break;
 
                 case "fishing":
@@ -154,7 +169,7 @@ public sealed class MortalPanel
                             ? $"浮漂在水面轻晃，约 {state.BiteRemainingSec} 秒后咬钩……"
                             : "浮漂猛地一沉！鱼咬钩了，快收线！";
                     AddActionButton("抛竿", "cast", !state.LineInWater && state.Fish < 99);
-                    AddActionButton("收线 (+1鲜鱼)", "reel", state.LineInWater && state.BiteRemainingSec == 0);
+                    AddActionButton("收线 (+1鲜鱼)", "reel", state.LineInWater && state.BiteRemainingSec == 0 && state.Fish < 99);
                     break;
 
                 case "market":
@@ -172,10 +187,7 @@ public sealed class MortalPanel
                         : "照工单备料打磨木件，交货可得 10 铜钱。";
                     AddActionButton("照单备料", "prepare", !state.WorkshopPrepared);
                     AddActionButton("交货 (+10铜钱)", "deliver", state.WorkshopPrepared);
-                    if (state.HasParcel)
-                    {
-                        AddActionButton("送达包裹 (+9铜钱)", "deliver-parcel", true);
-                    }
+                    AddActionButton("送达包裹 (+9铜钱)", "deliver-parcel", true, visible: state.HasParcel);
                     break;
 
                 case "errands":
@@ -257,8 +269,7 @@ public sealed class MortalPanel
                     _descLabel.Text = state.HasDockCargo
                         ? "青篷大商船正待启航！快把手中驿站货箱装船领 14 铜钱；也可高价批售稻谷鲜鱼或妖兽材料。"
                         : $"商船往来青州，收稻谷（9钱）与鲜鱼（10钱）皆高于坊内集市；奇货行商另以 25 铜钱收购幽翠灵林妖兽材料（当前 {_latestBeastDropCount} 件）。";
-                    if (state.HasDockCargo)
-                        AddActionButton("货箱装船 (+14铜钱)", "deliver-cargo", true);
+                    AddActionButton("货箱装船 (+14铜钱)", "deliver-cargo", true, visible: state.HasDockCargo);
                     AddActionButton("批售稻谷 (+9铜钱)", "export-rice", state.Rice > 0);
                     AddActionButton("批售鲜鱼 (+10铜钱)", "export-fish", state.Fish > 0);
                     AddActionButton($"售妖兽材料 (+25铜钱 · 存{_latestBeastDropCount})", "trade-drop", _latestBeastDropCount > 0);
@@ -272,7 +283,7 @@ public sealed class MortalPanel
                             ? $"江面浮漂随波起伏，约 {state.RiverBiteRemainingSec} 秒后大鱼咬钩……"
                             : "浮漂猛然沉水！大鱼咬钩了，快提竿收线！";
                     AddActionButton("深水抛竿", "cast", !state.RiverLineInWater && state.Fish < 98);
-                    AddActionButton("提竿收线 (+2鲜鱼)", "reel", state.RiverLineInWater && state.RiverBiteRemainingSec == 0);
+                    AddActionButton("提竿收线 (+2鲜鱼)", "reel", state.RiverLineInWater && state.RiverBiteRemainingSec == 0 && state.Fish < 99);
                     break;
 
                 case "mirror":
@@ -292,7 +303,23 @@ public sealed class MortalPanel
             }
         }
 
-        _feedbackLabel.Text = string.IsNullOrEmpty(resident.Id) ? state.Message : "";
+        if (_isWorking && MortalWork.GetAction(state.Work).SiteId == ActiveSiteId)
+        {
+            _feedbackLabel.Text = state.Work switch
+            {
+                MortalWorkKind.PlantRice => $"正在逐株播种  {state.FarmWorkProgress}/{MortalWork.RiceClumpCount}",
+                MortalWorkKind.HarvestRice => $"正在逐株收割  {state.FarmWorkProgress}/{MortalWork.RiceClumpCount}",
+                MortalWorkKind.WaterRice => "正在提桶浇水……",
+                MortalWorkKind.DrawWater => "正在摇辘轳打水……",
+                MortalWorkKind.CastPond or MortalWorkKind.CastRiver => "正在抛竿……",
+                MortalWorkKind.ReelPond or MortalWorkKind.ReelRiver => "正在提竿收线……",
+                _ => "",
+            };
+        }
+        else if (!string.IsNullOrEmpty(state.Message))
+        {
+            _feedbackLabel.Text = string.IsNullOrEmpty(resident.Id) ? state.Message : "";
+        }
 
         var lines = new List<string> { $"凡居生计进度（{state.CompletedTasks.Count} / {MortalRules.Tasks.Count}，完成任意 2 项可照灵测根）：" };
         foreach (var task in MortalRules.Tasks)
@@ -303,18 +330,24 @@ public sealed class MortalPanel
         _tasksLabel.Text = string.Join("\n", lines);
     }
 
-    private void AddActionButton(string text, string actionId, bool enabled)
+    private void AddActionButton(string text, string actionId, bool enabled, bool visible = true)
     {
-        var btn = new Button
+        if (!_actionButtons.TryGetValue(actionId, out var button))
         {
-            Text = text,
-            Disabled = !enabled,
-            CustomMinimumSize = new Vector2(0, 36),
-        };
-        btn.AddThemeFontOverride("font", _font);
-        btn.AddThemeFontSizeOverride("font_size", 14);
-        btn.Pressed += () => _onAction(ActiveSiteId, actionId);
-        _actionsRow.AddChild(btn);
+            button = new Button { CustomMinimumSize = new Vector2(0, 36) };
+            button.AddThemeFontOverride("font", _font);
+            button.AddThemeFontSizeOverride("font_size", 14);
+            button.Pressed += () =>
+            {
+                _feedbackLabel.Text = "";
+                _onAction(ActiveSiteId, actionId);
+            };
+            _actionsRow.AddChild(button);
+            _actionButtons.Add(actionId, button);
+        }
+        button.Text = text;
+        button.Disabled = !enabled || _isWorking;
+        button.Visible = visible;
     }
 
     private Label MakeLabel(string text, int size, Color color)

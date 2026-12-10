@@ -10,8 +10,8 @@ public sealed class SanctuaryVisualRefs
     public required WorldEnvironment WorldEnv;
     public required Godot.Environment SanctuaryEnv;
     public required DirectionalLight3D SunLight;
-    public required Node3D RiceSprouts;
-    public required Node3D RiceMature;
+    public required RiceFieldVisuals RiceField;
+    public required WellVisuals Well;
     public required Node3D FishingFloat;
     public required MeshInstance3D FishingRipple;
     public required Node3D RiverFishingFloat;
@@ -146,7 +146,7 @@ public static partial class WorldBuilder
         BuildMountainTrail(root);
 
         // 4. Region A: North Walled City (72m x 56m, 6 towers, South Gate, Grand Pagoda & 24+ Four-Quarter buildings)
-        var (teleportRune, forgeFireLight, swayingClothRacks) = BuildNorthWalledCity(root, font);
+        var (teleportRune, forgeFireLight, swayingClothRacks, well) = BuildNorthWalledCity(root, font);
 
         // 5. Region B: South Gate Hub Plaza (Errands Board, Earth Shrine, Wishing Tree)
         var (incensePuffs, shrineIncensePos) = BuildSouthGatePlaza(root, font);
@@ -155,7 +155,7 @@ public static partial class WorldBuilder
         var (floatingBoats, riverFloat, riverRipple, riverFloatRest) = BuildWestLakeAndHarbor(root, font);
 
         // 7. Region D: Detailed 3D MultiMesh Terraced Farmland, Waterwheel Mill, South Creek Bay & South Slope Hamlet
-        var (riceSprouts, riceMature, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter)
+        var (riceField, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter)
             = BuildFarmlandWaterwheelAndSouthBay(root, lakeWaterMat, font);
 
         // 8. Region E & F: Southeast Bamboo Grove, Shoreline Ecology, Meadow Grass/Wildflowers, Forested Mountains & Drifting Petals!
@@ -174,8 +174,8 @@ public static partial class WorldBuilder
             WorldEnv = worldEnv,
             SanctuaryEnv = env,
             SunLight = sun,
-            RiceSprouts = riceSprouts,
-            RiceMature = riceMature,
+            RiceField = riceField,
+            Well = well,
             FishingFloat = fishingFloat,
             FishingRipple = fishingRipple,
             RiverFishingFloat = riverFloat,
@@ -742,7 +742,7 @@ public static partial class WorldBuilder
     // =========================================================================
     // 4. REGION A: NORTH WALLED CITY (72m x 56m · 6 Towers · 24+ Buildings)
     // =========================================================================
-    private static (MeshInstance3D TeleportRune, OmniLight3D ForgeFireLight, List<Node3D> ClothRacks)
+    private static (MeshInstance3D TeleportRune, OmniLight3D ForgeFireLight, List<Node3D> ClothRacks, WellVisuals Well)
         BuildNorthWalledCity(Node3D parent, SystemFont font)
     {
         float cy = WorldTerrain.CityGroundY;
@@ -843,9 +843,7 @@ public static partial class WorldBuilder
         PlaceBlenderPropWithTitle(parent, "workshop_stall", new Vector3(workshopSite.X, cy, workshopSite.Z), 0f, "木作工棚", new Vector3(0, 2.244f, 2.295f), -24f, 6.0f, font);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(26f, cy, -36f), 0f, Vector3.One);
 
-        var wellSite = MortalRules.Sites.First(s => s.Id == "well");
-        var wellRoot = PlaceBlenderAsset(parent, "village_well", new Vector3(wellSite.X, cy + 0.03f, wellSite.Z), 0.2f, Vector3.One);
-        AddShadowDisc(wellRoot, 3.8f, 0.34f);
+        var well = BuildWell(parent);
 
         var clothRacks = new List<Node3D>();
         foreach (var (cx, cz, yaw) in new[] { (31.5f, -30.0f, 0.08f), (31.5f, -33.2f, -0.06f) })
@@ -891,7 +889,7 @@ public static partial class WorldBuilder
             PlaceBlenderAsset(parent, "village_lantern", new Vector3(lx, cy, lz), 0f, Vector3.One);
         }
 
-        return (teleportRune, forgeFireLight, clothRacks);
+        return (teleportRune, forgeFireLight, clothRacks, well);
     }
 
     // =========================================================================
@@ -957,7 +955,7 @@ public static partial class WorldBuilder
         AddSign(fishPier, new Vector3(0f, 2.5f, 2.7f), "江湾钓栈", new Color(0.84f, 0.96f, 1.0f), font, fontSize: 28);
 
         // River Fishing Float & Ripple at South Fishing Pier tip
-        var riverFloatRest = new Vector3(-44.5f, WorldTerrain.WaterLevel + 0.08f, 23.2f);
+        var riverFloatRest = new Vector3(MortalWork.RiverFloat.X, WorldTerrain.WaterLevel + 0.08f, MortalWork.RiverFloat.Y);
         var riverFloat = new Node3D { Position = riverFloatRest, Visible = false };
         parent.AddChild(riverFloat);
         AddCylinder(riverFloat, Vector3.Zero, 0.07f, 0.36f, MakeMat(new Color(0.96f, 0.30f, 0.22f), 0.35f), segments: 8);
@@ -1038,8 +1036,7 @@ public static partial class WorldBuilder
     // 7. REGION D: DETAILED 3D MULTIMESH TERRACED FARMLAND, WATERWHEEL & SOUTH BAY
     // =========================================================================
     private static (
-        Node3D RiceSprouts,
-        Node3D RiceMature,
+        RiceFieldVisuals RiceField,
         Node3D WaterwheelRotor,
         List<MeshInstance3D> TeaSteam,
         Vector3 TeaPotPos,
@@ -1050,7 +1047,7 @@ public static partial class WorldBuilder
         Vector3 PondCenter)
         BuildFarmlandWaterwheelAndSouthBay(Node3D parent, ShaderMaterial waterMat, SystemFont font)
     {
-        var (riceSprouts, riceMature) = BuildFarmPlots(parent);
+        var riceField = BuildFarmPlots(parent);
         var fenceWoodMat = MakeMat(new Color(0.46f, 0.34f, 0.22f), 0.88f);
         var strawMat = MakeMat(new Color(0.82f, 0.68f, 0.32f), 0.92f);
 
@@ -1121,7 +1118,7 @@ public static partial class WorldBuilder
             koiList.Add(koi);
         }
 
-        var floatRest = new Vector3(13.6f, WorldTerrain.WaterLevel + 0.08f, 53.5f);
+        var floatRest = new Vector3(MortalWork.PondFloat.X, WorldTerrain.WaterLevel + 0.08f, MortalWork.PondFloat.Y);
         var fishingFloat = new Node3D { Position = floatRest, Visible = false };
         parent.AddChild(fishingFloat);
         AddCylinder(fishingFloat, Vector3.Zero, 0.06f, 0.32f, MakeMat(new Color(0.96f, 0.32f, 0.22f), 0.35f), segments: 8);
@@ -1135,7 +1132,7 @@ public static partial class WorldBuilder
         };
         parent.AddChild(fishingRipple);
 
-        return (riceSprouts, riceMature, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter);
+        return (riceField, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter);
     }
 
     private static ArrayMesh BuildArchedSheafMesh(float spread, float height, float droop)
@@ -1295,9 +1292,9 @@ public static partial class WorldBuilder
         });
     }
 
-    private static void AddCropMultiMesh(Node3D parent, string name, Mesh mesh, Material mat, List<Transform3D> transforms)
+    private static MultiMesh? AddCropMultiMesh(Node3D parent, string name, Mesh mesh, Material mat, List<Transform3D> transforms)
     {
-        if (transforms.Count == 0) return;
+        if (transforms.Count == 0) return null;
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -1312,6 +1309,7 @@ public static partial class WorldBuilder
             Multimesh = mm,
             MaterialOverride = mat,
         });
+        return mm;
     }
 
     // =========================================================================

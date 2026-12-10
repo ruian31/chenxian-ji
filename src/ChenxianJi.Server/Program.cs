@@ -182,6 +182,15 @@ public static class Program
                             actor.CombatStateDirty = false;
                             SendCombatState(peer, actorId);
                         }
+
+                        if (actor.MortalUpdateMessage is { } workMessage)
+                        {
+                            actor.MortalUpdateMessage = null;
+                            SendMortalState(peer, actorId, workMessage);
+                            if (workMessage.Length > 0)
+                                peer.Send(WirePacket.Encode(WirePacket.TypeNotice, new ServerNoticeMessage { Text = workMessage }),
+                                    DeliveryMethod.ReliableOrdered);
+                        }
                     }
 
                     var notice = world.ConsumePendingNotice();
@@ -215,7 +224,7 @@ public static class Program
                         {
                             if (!peerMap.TryGetValue(peerId, out var peer)) continue;
                             var actor = world.GetActor(actorId);
-                            if (actor is not null && (actor.Mortal.Planted || actor.Mortal.BiteAtSec > 0))
+                            if (actor is not null && (actor.Mortal.Planted || actor.Mortal.BiteAtSec > 0 || actor.Mortal.RiverBiteAtSec > 0))
                             {
                                 SendMortalState(peer, actorId);
                             }

@@ -3,6 +3,22 @@ using Godot;
 
 namespace ChenxianJi.Client;
 
+public sealed class RiceFieldVisuals(MultiMesh sprouts, MultiMesh mature)
+{
+    public void Apply(MortalStateView state)
+    {
+        sprouts.VisibleInstanceCount = state.Plot switch
+        {
+            PlotStage.Empty => state.FarmWorkProgress,
+            PlotStage.Dry or PlotStage.Growing => MortalWork.RiceClumpCount,
+            _ => 0,
+        };
+        mature.VisibleInstanceCount = state.Plot == PlotStage.Ripe
+            ? MortalWork.RiceClumpCount - state.FarmWorkProgress
+            : 0;
+    }
+}
+
 public static partial class WorldBuilder
 {
     private const float FarmPlotWidth = 8.0f;
@@ -11,8 +27,6 @@ public static partial class WorldBuilder
     private const float VegetableRidgeHeight = 0.17f;
     private const float VegetableColumnSpacing = 0.90f;
     private const int VegetableColumns = 8;
-    private static readonly MortalSiteDef FarmSite = MortalRules.Sites.First(site => site.Id == "farm");
-
     private enum FarmCrop { GreenRice, GoldenRice, Vegetables }
 
     private static readonly (float X, float Z, FarmCrop Crop)[] FarmPlots =
@@ -34,13 +48,13 @@ public static partial class WorldBuilder
             MathF.Abs(x - plotX) < FarmPlotWidth * 0.5f + 0.45f &&
             MathF.Abs(z - plotZ) < FarmPlotDepth * 0.5f + 0.45f;
 
-        if (NearPlot(FarmSite.X, FarmSite.Z)) return true;
+        if (NearPlot(MortalWork.Farm.X, MortalWork.Farm.Z)) return true;
         foreach (var plot in FarmPlots)
             if (NearPlot(plot.X, plot.Z)) return true;
         return false;
     }
 
-    private static (Node3D Sprouts, Node3D Mature) BuildFarmPlots(Node3D parent)
+    private static RiceFieldVisuals BuildFarmPlots(Node3D parent)
     {
         var fields = new Node3D { Name = "FarmPlots" };
         parent.AddChild(fields);
@@ -104,19 +118,27 @@ public static partial class WorldBuilder
         AddCropMultiMesh(fields, "EmeraldPaddyMultiMesh", greenRice, greenRiceMat, transforms[FarmCrop.GreenRice]);
         AddCropMultiMesh(fields, "VegetableMultiMesh", vegetables, vegetableMat, transforms[FarmCrop.Vegetables]);
 
-        var playable = AddFarmBed(fields, new Vector3(FarmSite.X, Gy(FarmSite.X, FarmSite.Z), FarmSite.Z), bund, bundMat, tilledSoil);
+        var farm = MortalWork.Farm;
+        var playable = AddFarmBed(fields, new Vector3(farm.X, Gy(farm.X, farm.Z), farm.Z), bund, bundMat, tilledSoil);
         playable.Name = "PlayableRiceField";
-        var sprouts = new Node3D { Name = "RiceSprouts", Visible = false };
-        var mature = new Node3D { Name = "RiceMature", Visible = false };
-        playable.AddChild(sprouts);
-        playable.AddChild(mature);
 
-        // Both growth stages use the same planting grid, with the stalk model changing at harvest.
-        var playableRows = new List<Transform3D>();
-        AddPlantRows(playableRows, Vector3.Up * FarmSoilHeight, 12, 9, 0.60f, 0.48f, random);
-        AddCropMultiMesh(sprouts, "Seedlings", BuildArchedSheafMesh(0.17f, 0.36f, droop: 0.08f), greenRiceMat, playableRows);
-        AddCropMultiMesh(mature, "RipeRice", goldenRice, goldenRiceMat, playableRows);
-        return (sprouts, mature);
+        var cropTransforms = new List<Transform3D>(MortalWork.RiceClumpCount);
+        for (int index = 0; index < MortalWork.RiceClumpCount; index++)
+        {
+            var crop = MortalWork.RiceClumpPosition(index);
+            var offset = new Vector3(crop.X - farm.X, FarmSoilHeight, crop.Y - farm.Z);
+            var basis = new Basis(Vector3.Up, random.NextSingle() * MathF.Tau);
+            cropTransforms.Add(new Transform3D(basis, offset));
+        }
+
+        var sprouts = AddCropMultiMesh(playable, "Seedlings", BuildArchedSheafMesh(0.22f, 0.38f, droop: 0.08f),
+            greenRiceMat, cropTransforms)!;
+        // VisibleInstanceCount displays a prefix. Reverse the ripe crop so the first stroke removes the first clump.
+        cropTransforms.Reverse();
+        var mature = AddCropMultiMesh(playable, "RipeRice", goldenRice, goldenRiceMat, cropTransforms)!;
+        sprouts.VisibleInstanceCount = 0;
+        mature.VisibleInstanceCount = 0;
+        return new RiceFieldVisuals(sprouts, mature);
     }
 
     private static Node3D AddFarmBed(Node3D parent, Vector3 position, Mesh bund, Material bundMat, Material soilMat)

@@ -267,6 +267,7 @@ public sealed partial class ActorVisual : Node3D
                 RebuildHumanRig(snap.RealmRank);
             }
             UpdateAttackFromSnapshot(snap);
+            UpdateMortalWorkFromSnapshot(snap);
         }
 
         if (_flyingSword is not null) _flyingSword.Visible = _isFlying && !_isDead;
@@ -368,6 +369,7 @@ public sealed partial class ActorVisual : Node3D
         _rigNode = rig;
         _modelRoot.AddChild(rig);
         BindHumanJoints(rig);
+        BindMortalWork(rig);
 
         if (_auraRing is null)
         {
@@ -510,6 +512,7 @@ public sealed partial class ActorVisual : Node3D
         if (_torso is not null)
         {
             var lean = _isDodging ? 0.28f : _isFlying ? 0.18f : moving * 0.07f;
+            _torso.Position = Vector3.Zero;
             _torso.Rotation = new Vector3(lean, stride * 0.08f, 0f);
         }
 
@@ -532,6 +535,7 @@ public sealed partial class ActorVisual : Node3D
         _modelRoot.Rotation = new Vector3(0f, nextYaw, 0f);
         ApplySwimmingPose(dt, moving, nextYaw);
         AnimateSword(dt, stride, breath);
+        AnimateMortalWork(dt);
     }
 
     private void AnimateBeast(float dt, float moving, float nextYaw)

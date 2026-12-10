@@ -53,12 +53,12 @@ public sealed class CoreAndWorldTests
         Assert.Equal(0, player.RealmRank);
 
         // Task 1: Farm (plant -> water -> grow -> harvest)
-        var (v1, _) = world.HandleMortalAction(player.Id, "farm", "plant");
-        Assert.Equal(PlotStage.Dry, v1!.Plot);
-        world.HandleMortalAction(player.Id, "farm", "water");
+        var v1 = FinishMortalWork(world, player, MortalWorkKind.PlantRice);
+        Assert.Equal(PlotStage.Dry, v1.Plot);
+        FinishMortalWork(world, player, MortalWorkKind.WaterRice);
         for (int i = 0; i < 220; i++) world.Step(0.05f); // advance 11 seconds
-        var (v2, _) = world.HandleMortalAction(player.Id, "farm", "harvest");
-        Assert.Equal(3, v2!.Rice);
+        var v2 = FinishMortalWork(world, player, MortalWorkKind.HarvestRice);
+        Assert.Equal(3, v2.Rice);
         Assert.Contains("farm", v2.CompletedTasks);
 
         // Task 2: Market sell rice
@@ -72,10 +72,10 @@ public sealed class CoreAndWorldTests
         Assert.Contains("errands", v4!.CompletedTasks);
 
         // Task 5: Fishing cast -> wait -> reel
-        world.HandleMortalAction(player.Id, "fishing", "cast");
+        FinishMortalWork(world, player, MortalWorkKind.CastPond);
         for (int i = 0; i < 100; i++) world.Step(0.05f); // advance 5 seconds
-        var (v5, _) = world.HandleMortalAction(player.Id, "fishing", "reel");
-        Assert.Equal(1, v5!.Fish);
+        var v5 = FinishMortalWork(world, player, MortalWorkKind.ReelPond);
+        Assert.Equal(1, v5.Fish);
         Assert.Contains("fishing", v5.CompletedTasks);
 
         // Read Spirit Root at Mirror
@@ -208,7 +208,7 @@ public sealed class CoreAndWorldTests
 
         // Well: draw-water restores HP
         player.Hp = 35;
-        world.HandleMortalAction(player.Id, "well", "draw-water");
+        FinishMortalWork(world, player, MortalWorkKind.DrawWater);
         Assert.Equal(player.MaxHp, player.Hp);
 
         // Tavern: rumor + wine
@@ -345,11 +345,11 @@ public sealed class CoreAndWorldTests
         Assert.Contains("ferry", c2.CompletedTasks);
 
         // River fishing at south fishing pier -> cast -> wait -> reel (+2 fish & completes "river_fishing")
-        var (rf1, _) = world.HandleMortalAction(player.Id, "river_fishing", "cast");
-        Assert.True(rf1!.RiverLineInWater);
+        var rf1 = FinishMortalWork(world, player, MortalWorkKind.CastRiver);
+        Assert.True(rf1.RiverLineInWater);
         for (int i = 0; i < 100; i++) world.Step(0.05f);
-        var (rf2, _) = world.HandleMortalAction(player.Id, "river_fishing", "reel");
-        Assert.False(rf2!.RiverLineInWater);
+        var rf2 = FinishMortalWork(world, player, MortalWorkKind.ReelRiver);
+        Assert.False(rf2.RiverLineInWater);
         Assert.Equal(2, rf2.Fish);
         Assert.Contains("river_fishing", rf2.CompletedTasks);
 
@@ -375,5 +375,23 @@ public sealed class CoreAndWorldTests
         // New residents chat
         var (rChat, _) = world.HandleMortalAction(player.Id, "resident_boatman", "chat");
         Assert.Contains("沈船老大", rChat!.Message);
+    }
+
+    private static MortalStateView FinishMortalWork(WorldSimulation world, ActorState player, MortalWorkKind kind)
+    {
+        var site = MortalWork.GetSite(kind);
+        var (x, z) = WorldCollisions.ResolvePosition(site.X, site.Z);
+        player.X = x;
+        player.Z = z;
+        var (siteId, action) = MortalWork.GetAction(kind);
+        var (view, error) = world.HandleMortalAction(player.Id, siteId, action);
+        Assert.True(view?.Work == kind, error);
+        for (var i = 0; i < 600; i++)
+        {
+            world.Step(0.05f);
+            view = world.GetMortalView(player.Id)!;
+            if (view.Work == MortalWorkKind.None) return view;
+        }
+        throw new TimeoutException($"{kind} did not finish.");
     }
 }
