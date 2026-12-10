@@ -1,5 +1,20 @@
 namespace ChenxianJi.Core;
 
+public readonly record struct HarborPier(float ShoreX, float ShoreZ, float Width, float Length, bool FacesWest)
+{
+    public (float X, float Z) At(float along, float across = 0f) => FacesWest
+        ? (ShoreX - along, ShoreZ + across)
+        : (ShoreX + across, ShoreZ + along);
+
+    public bool Contains(float x, float z)
+    {
+        float halfWidth = Width * 0.5f;
+        return FacesWest
+            ? x >= ShoreX - Length && x <= ShoreX && MathF.Abs(z - ShoreZ) <= halfWidth
+            : z >= ShoreZ && z <= ShoreZ + Length && MathF.Abs(x - ShoreX) <= halfWidth;
+    }
+}
+
 /// <summary>
 /// Pure-math deterministic terrain & continuous SDF hydrology shared by server logic,
 /// collisions, camera occlusion, and the Godot 3D client mesh & actor placement.
@@ -10,8 +25,17 @@ public static class WorldTerrain
     public const float CityGroundY = 1.25f;
     public const float PlazaGroundY = 0.98f;
     public const float HarborGroundY = 0.78f;
-    public const float PierDeckY = 0.45f;
+    public const float HarborQuaySurfaceY = HarborGroundY + 0.07f;
+    public const float PierDeckY = HarborQuaySurfaceY + 0.005f;
     public const float FarmlandGroundY = 0.30f;
+
+    // Each deck starts on the paved quay and extends toward the lake.
+    public static IReadOnlyList<HarborPier> HarborPiers { get; } =
+    [
+        new(-51.25f, -1.0f, 4.8f, 6.75f, FacesWest: true),
+        new(-51.25f, -7.8f, 4.3f, 6.75f, FacesWest: true),
+        new(-44.5f, 15.15f, 4.8f, 6.35f, FacesWest: false),
+    ];
 
     // Continuous Main East-West River polyline (NE Plunge Pool -> Bridge ③ -> Inner Harbor Bay -> West Lake)
     private static readonly (float X, float Z, float HalfWidth)[] MainRiverPts =
@@ -105,12 +129,8 @@ public static class WorldTerrain
     /// </summary>
     public static bool IsOnPier(float x, float z)
     {
-        // Main Ferry Pier
-        if (x >= -58.0f && x <= -51.0f && z >= -3.5f && z <= 1.5f) return true;
-        // North Cargo Pier
-        if (x >= -57.0f && x <= -51.0f && z >= -9.5f && z <= -6.0f) return true;
-        // South Fishing Pier
-        if (x >= -47.0f && x <= -42.0f && z >= 15.2f && z <= 21.5f) return true;
+        foreach (var pier in HarborPiers)
+            if (pier.Contains(x, z)) return true;
         return false;
     }
 
@@ -205,11 +225,7 @@ public static class WorldTerrain
             }
         }
 
-        // 5. Harbor Wooden Piers
-        if (x >= -59f && x <= -51.2f && z >= -10.5f && z <= 2.5f)
-            return Lerp(HarborGroundY, PierDeckY, SmoothStep(-51.2f, -52.6f, x));
-        if (x >= -48f && x <= -41f && z >= 15.2f && z <= 22.5f)
-            return Lerp(HarborGroundY, PierDeckY, SmoothStep(15.2f, 16.8f, z));
+        if (IsOnPier(x, z)) return PierDeckY;
 
         return GetLandElevationNoBridges(x, z);
     }

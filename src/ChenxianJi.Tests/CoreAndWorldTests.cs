@@ -239,6 +239,29 @@ public sealed class CoreAndWorldTests
     }
 
     [Fact]
+    public void HarborPierDecks_ConnectToQuayAndCoverOnlyTheirFootprints()
+    {
+        foreach (var pier in WorldTerrain.HarborPiers)
+        {
+            // Cross the shoreline at ordinary walking increments, then check the deck edge and the water below.
+            for (float along = -0.5f; along < pier.Length - WorldCollisions.PlayerRadius; along += 0.125f)
+            {
+                var (x, z) = pier.At(along, -1.1f); // Leave space for the fishing resident at the shore.
+                var (walkX, walkZ) = WorldCollisions.ResolvePosition(x, z);
+                Assert.True(MathF.Abs(walkX - x) + MathF.Abs(walkZ - z) < 0.001f,
+                    $"Pier at ({pier.ShoreX}, {pier.ShoreZ}) blocked at {along}m: ({x}, {z}) moved to ({walkX}, {walkZ}).");
+                if (along >= 0f) Assert.Equal(WorldTerrain.PierDeckY, WorldTerrain.GetGroundHeight(x, z));
+            }
+
+            var (deckX, deckZ) = pier.At(pier.Length - 1f);
+            Assert.True(WorldTerrain.IsWaterSurface(deckX, deckZ));
+            Assert.Equal(WorldTerrain.PierDeckY, WorldTerrain.GetGroundHeight(deckX, deckZ));
+            var (waterX, waterZ) = pier.At(pier.Length - 1f, pier.Width * 0.5f + 0.2f);
+            Assert.False(WorldTerrain.IsOnPier(waterX, waterZ));
+        }
+    }
+
+    [Fact]
     public void HarborPeninsulaAndPiers_CollisionsPiersAndGameplayWorkEndToEnd()
     {
         // Off-pier into deep West Lake must be blocked cleanly back onto the pier

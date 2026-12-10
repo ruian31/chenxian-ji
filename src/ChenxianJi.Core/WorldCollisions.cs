@@ -86,12 +86,18 @@ public static class WorldCollisions
         // =========================================================================
         // 6. PIER TIP GUARDRAILS & OUTER BASIN CLIFF BOUNDARIES (Shorelines resolved smoothly via WorldTerrain SDF!)
         // =========================================================================
-        new(-64.0f, -1.0f, 6.0f, 3.2f),     // 主货运木栈尽头水面阻挡 (X <= -58.0)
-        new(-63.0f, -7.75f, 6.0f, 2.2f),    // 北货栈尽头水面阻挡 (X <= -57.0)
-        new(-44.5f, 25.5f, 3.0f, 4.0f),     // 江湾钓栈尽头水面阻挡 (Z >= 21.5)
+        .. WorldTerrain.HarborPiers.Select(PierTipBarrier),
         new(67.0f, -25.0f, 21.0f, 11.0f),   // 东北宽幅大瀑布崖壁 (X: 46..88, Z: -36..-14)
         new(64.0f, -59.0f, 24.0f, 23.0f),   // 东北天生桥与崖顶高亭山崖 (X: 40..88, Z: -82..-36)
     ];
+
+    private static BoxCollider2D PierTipBarrier(HarborPier pier)
+    {
+        const float halfDepth = 4f;
+        var (x, z) = pier.At(pier.Length + halfDepth);
+        float halfWidth = pier.Width * 0.5f + PlayerRadius;
+        return pier.FacesWest ? new(x, z, halfDepth, halfWidth) : new(x, z, halfWidth, halfDepth);
+    }
 
     public static readonly IReadOnlyList<CircleCollider2D> Circles =
     [

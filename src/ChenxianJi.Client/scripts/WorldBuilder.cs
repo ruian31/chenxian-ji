@@ -505,7 +505,7 @@ public static class WorldBuilder
         float hy = WorldTerrain.HarborGroundY;
         var harborFlagstone = ArtKit.CreateCourtyardStoneMat(new Vector2(9.5f, 8.5f));
         AddBox(parent, new Vector3(-37f, hy - 0.68f, 1.4f), new Vector3(30.4f, 1.36f, 28.6f), stoneRetain);
-        AddBox(parent, new Vector3(-37f, hy + 0.03f, 1.4f), new Vector3(29.8f, 0.08f, 28.0f), harborFlagstone);
+        AddBox(parent, new Vector3(-37f, WorldTerrain.HarborQuaySurfaceY - 0.04f, 1.4f), new Vector3(29.8f, 0.08f, 28.0f), harborFlagstone);
 
         // (Curved dirt roads are now seamlessly splatted directly into BasinTerrainMesh — ZERO floating road boxes!)
 
@@ -762,17 +762,13 @@ public static class WorldBuilder
         foreach (var (lx, lz) in new[] { (-24f, -3f), (-35f, -3f), (-46f, -3f), (-24f, 5f), (-35f, 5f), (-46f, 5f) })
             PlaceBlenderAsset(parent, "village_lantern", new Vector3(lx, hy, lz), 0f, Vector3.One);
 
-        // 3 Wooden Piers extending West & South into the West Lake
-        // 1) Main Ferry Pier (X in [-58, -51], Z = -1)
-        var mainPier = PlaceBlenderAsset(parent, "wooden_pier", new Vector3(-54.8f, WorldTerrain.PierDeckY - 0.12f, -1.0f), -MathF.PI * 0.5f, new Vector3(1.15f, 1.0f, 1.25f));
-        AddSign(mainPier, new Vector3(0f, 2.6f, 0f), "青溪渡口", new Color(1.0f, 0.90f, 0.65f), font, fontSize: 30);
-
-        // 2) North Cargo Pier (X in [-57, -51], Z = -7.8)
-        PlaceBlenderAsset(parent, "wooden_pier", new Vector3(-54.2f, WorldTerrain.PierDeckY - 0.12f, -7.8f), -MathF.PI * 0.5f, new Vector3(0.95f, 1.0f, 1.10f));
-
-        // 3) South Fishing Pier (X = -44.5, Z in [15.5, 21.5])
-        var fishPier = PlaceBlenderAsset(parent, "wooden_pier", new Vector3(-44.5f, WorldTerrain.PierDeckY - 0.12f, 18.8f), 0f, new Vector3(1.10f, 1.0f, 1.15f));
-        AddSign(fishPier, new Vector3(0f, 2.5f, 0f), "江湾钓栈", new Color(0.84f, 0.96f, 1.0f), font, fontSize: 28);
+        var pileMat = ArtKit.CreateWoodPlankMat(Vector2.One);
+        pileMat.AlbedoColor = new Color(0.48f, 0.39f, 0.32f);
+        var mainPier = BuildHarborPier(parent, WorldTerrain.HarborPiers[0], pileMat);
+        var fishPier = BuildHarborPier(parent, WorldTerrain.HarborPiers[2], pileMat);
+        BuildHarborPier(parent, WorldTerrain.HarborPiers[1], pileMat);
+        AddSign(mainPier, new Vector3(0f, 2.6f, 2.7f), "青溪渡口", new Color(1.0f, 0.90f, 0.65f), font, fontSize: 30);
+        AddSign(fishPier, new Vector3(0f, 2.5f, 2.7f), "江湾钓栈", new Color(0.84f, 0.96f, 1.0f), font, fontSize: 28);
 
         // River Fishing Float & Ripple at South Fishing Pier tip
         var riverFloatRest = new Vector3(-44.5f, WorldTerrain.WaterLevel + 0.08f, 23.2f);
@@ -799,8 +795,8 @@ public static class WorldBuilder
         }
 
         AddFloatingShip("tall_sailboat", new Vector3(-58.5f, wy, 9.5f), 0.35f, 1.12f, 0.0f);
-        AddFloatingShip("merchant_barge", new Vector3(-62.5f, wy, -4.5f), 0.72f, 1.05f, 1.1f);
-        AddFloatingShip("canopy_boat", new Vector3(-56.5f, wy, -11.8f), 1.30f, 1.0f, 2.0f);
+        AddFloatingShip("merchant_barge", new Vector3(-62.0f, wy, -4.55f), 0.12f, 1.05f, 1.1f);
+        AddFloatingShip("canopy_boat", new Vector3(-55.4f, wy, -11.1f), 0f, 1.0f, 2.0f);
         AddFloatingShip("canopy_boat", new Vector3(-51.5f, wy, 20.5f), -0.45f, 0.95f, 2.9f);
         AddFloatingShip("canopy_boat", new Vector3(-34.5f, wy, 19.8f), 0.55f, 0.95f, 3.8f);
         AddFloatingShip("canopy_boat", new Vector3(-16.5f, wy, 6.5f), -0.85f, 0.92f, 4.7f);
@@ -834,6 +830,31 @@ public static class WorldBuilder
         }
 
         return (boats, riverFloat, riverRipple, riverFloatRest);
+    }
+
+    private static Node3D BuildHarborPier(Node3D parent, HarborPier pier, Material pileMat)
+    {
+        // The GLB origin is the shore end, with its treads at +0.14 and length along +Z.
+        const float modelDeckHeight = 0.14f;
+        float modelY = WorldTerrain.PierDeckY - modelDeckHeight;
+        var scale = new Vector3(pier.Width / 4.4f, 1f, pier.Length / 6.4f);
+        var deck = PlaceBlenderAsset(parent, "wooden_pier", new Vector3(pier.ShoreX, modelY, pier.ShoreZ),
+            pier.FacesWest ? -MathF.PI * 0.5f : 0f, scale);
+
+        // Extend the existing bollards from their GLB bases down into the riverbed.
+        foreach (float along in new[] { 0.8f, 2.4f, 4.0f, 5.6f, 6.25f })
+        {
+            foreach (float across in new[] { -2.08f, 2.08f })
+            {
+                var (x, z) = pier.At(along * scale.Z, across * scale.X);
+                float bottom = WorldTerrain.GetTerrainMeshHeight(x, z) - modelY - 0.1f;
+                const float top = -0.38f;
+                if (bottom < top)
+                    AddCylinder(deck, new Vector3(across, (bottom + top) * 0.5f, along), 0.136f, top - bottom, pileMat, segments: 10);
+            }
+        }
+
+        return deck;
     }
 
     // =========================================================================
