@@ -285,10 +285,10 @@ public static class WorldCollisions
             ? (CombatRules.WildsHalfExtentX, CombatRules.WildsMinZ, CombatRules.WildsMaxZ)
             : (CombatRules.WorldHalfExtentX, CombatRules.WorldMinZ, CombatRules.WorldMaxZ);
 
-    internal static bool IsWalkable(float x, float z, ZoneId zone)
+    internal static bool IsWalkable(float x, float z, ZoneId zone, float extraClearance = 0f)
     {
         // Points returned by the collision resolver can be just inside a collider due to rounding.
-        const float radius = PlayerRadius - 0.001f;
+        var radius = PlayerRadius - 0.001f + extraClearance;
         var (halfX, minZ, maxZ) = GetBounds(zone);
         if (!float.IsFinite(x) || !float.IsFinite(z)
             || MathF.Abs(x) > halfX - radius || z < minZ + radius || z > maxZ - radius)
@@ -298,6 +298,8 @@ public static class WorldCollisions
         {
             foreach (var box in Boxes)
             {
+                if (MathF.Abs(x - box.CenterX) > box.HalfX + radius
+                    || MathF.Abs(z - box.CenterZ) > box.HalfZ + radius) continue;
                 var (dx, dz) = OffsetFromBox(x, z, box);
                 if (dx * dx + dz * dz < radius * radius) return false;
             }
@@ -311,7 +313,7 @@ public static class WorldCollisions
             if (dx * dx + dz * dz < clearance * clearance) return false;
         }
 
-        return zone != ZoneId.Sanctuary || CanCrossWater(x, z)
+        return zone != ZoneId.Sanctuary || (extraClearance == 0f && CanCrossWater(x, z))
             || WorldTerrain.SignedWaterDistance(x, z) >= radius;
     }
 

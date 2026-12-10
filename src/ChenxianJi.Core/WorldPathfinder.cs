@@ -15,6 +15,9 @@ public sealed class WorldPathfinder
     private readonly int _height;
     private readonly sbyte[] _walkable;
     private readonly ushort[] _edges;
+    private readonly float[] _cost;
+    private readonly int[] _parent;
+    private readonly PriorityQueue<int, float> _frontier = new();
 
     public WorldPathfinder(ZoneId zone)
     {
@@ -25,6 +28,8 @@ public sealed class WorldPathfinder
         _height = (int)((maxZ - minZ) / CellSize) + 1;
         _walkable = new sbyte[_width * _height];
         _edges = new ushort[_walkable.Length];
+        _cost = new float[_walkable.Length + 1];
+        _parent = new int[_cost.Length];
     }
 
     public Queue<Vector2>? FindPath(Vector2 start, Vector2 goal, IReadOnlyList<CircleCollider2D> movingObstacles)
@@ -39,30 +44,29 @@ public sealed class WorldPathfinder
         var goalLinks = FindLinks(goal, movingObstacles);
         if (startLinks.Count == 0 || goalLinks.Count == 0) return null;
 
-        var goalIndex = _walkable.Length;
-        var cost = new float[goalIndex + 1];
-        Array.Fill(cost, float.PositiveInfinity);
-        var parent = new int[cost.Length];
-        var frontier = new PriorityQueue<int, float>();
-        foreach (var (cell, distance) in startLinks)
+        // Search from the clicked side so a click on an isolated island only explores that island.
+        var startIndex = _walkable.Length;
+        Array.Fill(_cost, float.PositiveInfinity);
+        _frontier.Clear();
+        foreach (var (cell, distance) in goalLinks)
         {
-            parent[cell] = -1;
-            cost[cell] = distance;
-            frontier.Enqueue(cell, distance + Vector2.Distance(Position(cell), goal));
+            _parent[cell] = -1;
+            _cost[cell] = distance;
+            _frontier.Enqueue(cell, distance + Vector2.Distance(Position(cell), start));
         }
 
-        while (frontier.TryDequeue(out var cell, out var priority))
+        while (_frontier.TryDequeue(out var cell, out var priority))
         {
-            if (cell == goalIndex) return BuildPath(start, goal, parent, movingObstacles);
+            if (cell == startIndex) return BuildPath(start, goal, movingObstacles);
 
             var position = Position(cell);
-            if (priority > cost[cell] + Vector2.Distance(position, goal)) continue;
+            if (priority > _cost[cell] + Vector2.Distance(position, start)) continue;
 
-            if (goalLinks.TryGetValue(cell, out var distance) && cost[cell] + distance < cost[goalIndex])
+            if (startLinks.TryGetValue(cell, out var distance) && _cost[cell] + distance < _cost[startIndex])
             {
-                cost[goalIndex] = cost[cell] + distance;
-                parent[goalIndex] = cell;
-                frontier.Enqueue(goalIndex, cost[goalIndex]);
+                _cost[startIndex] = _cost[cell] + distance;
+                _parent[startIndex] = cell;
+                _frontier.Enqueue(startIndex, _cost[startIndex]);
             }
 
             var edges = GetEdges(cell, position);
@@ -73,12 +77,12 @@ public sealed class WorldPathfinder
                 var (dx, dz) = NeighborOffsets[i];
                 var next = cell + dx + dz * _width;
                 var nextPosition = Position(next);
-                var nextCost = cost[cell] + Vector2.Distance(position, nextPosition);
-                if (nextCost >= cost[next] || !AvoidsActors(position, nextPosition, movingObstacles)) continue;
+                var nextCost = _cost[cell] + Vector2.Distance(position, nextPosition);
+                if (nextCost >= _cost[next] || !AvoidsActors(position, nextPosition, movingObstacles)) continue;
 
-                cost[next] = nextCost;
-                parent[next] = cell;
-                frontier.Enqueue(next, nextCost + Vector2.Distance(nextPosition, goal));
+                _cost[next] = nextCost;
+                _parent[next] = cell;
+                _frontier.Enqueue(next, nextCost + Vector2.Distance(nextPosition, start));
             }
         }
 
@@ -116,7 +120,8 @@ public sealed class WorldPathfinder
             if ((uint)(x + dx) >= _width || (uint)(z + dz) >= _height) continue;
 
             var next = cell + dx + dz * _width;
-            if (IsWalkableCell(next) && ClearsTerrain(position, Position(next)))
+            if (IsWalkableCell(next)
+                && ((_walkable[cell] == 2 && _walkable[next] == 2) || ClearsTerrain(position, Position(next))))
                 edges |= (ushort)(1 << i);
         }
         return _edges[cell] = edges;
@@ -127,29 +132,34 @@ public sealed class WorldPathfinder
         if (_walkable[cell] == 0)
         {
             var position = Position(cell);
-            _walkable[cell] = WorldCollisions.IsWalkable(position.X, position.Y, _zone) ? (sbyte)1 : (sbyte)-1;
+            // With clearance at both ends, the whole edge lies in open terrain.
+            if (WorldCollisions.IsWalkable(position.X, position.Y, _zone, extraClearance: CellSize))
+                _walkable[cell] = 2;
+            else
+                _walkable[cell] = WorldCollisions.IsWalkable(position.X, position.Y, _zone) ? (sbyte)1 : (sbyte)-1;
         }
-        return _walkable[cell] == 1;
+        return _walkable[cell] > 0;
     }
 
     private Vector2 Position(int cell) => _origin + new Vector2(cell % _width, cell / _width) * CellSize;
 
-    private Queue<Vector2> BuildPath(Vector2 start, Vector2 goal, int[] parent, IReadOnlyList<CircleCollider2D> movingObstacles)
+    private Queue<Vector2> BuildPath(Vector2 start, Vector2 goal, IReadOnlyList<CircleCollider2D> movingObstacles)
     {
-        var reversedPath = new List<Vector2> { goal };
-        for (int cell = parent[_walkable.Length]; cell >= 0; cell = parent[cell])
-            reversedPath.Add(Position(cell));
+        var route = new List<Vector2>();
+        for (int cell = _parent[_walkable.Length]; cell >= 0; cell = _parent[cell])
+            route.Add(Position(cell));
+        route.Add(goal);
 
         var path = new Queue<Vector2>();
         var anchor = start;
-        for (int i = reversedPath.Count - 1; i >= 0;)
+        for (int i = 0; i < route.Count;)
         {
             // Skip grid turns whenever the whole shortcut clears the same obstacles.
-            int next = 0;
-            while (next < i && !HasClearPath(anchor, reversedPath[next], movingObstacles)) next++;
-            anchor = reversedPath[next];
+            int next = route.Count - 1;
+            while (next > i && !HasClearPath(anchor, route[next], movingObstacles)) next--;
+            anchor = route[next];
             path.Enqueue(anchor);
-            i = next - 1;
+            i = next + 1;
         }
         return path;
     }
