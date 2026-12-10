@@ -8,9 +8,11 @@ public sealed class NetClient : IDisposable
     private readonly EventBasedNetListener _listener = new();
     private readonly NetManager _net;
     private NetPeer? _serverPeer;
+    private bool _isConnecting;
     private string _pendingName = "无名凡人";
 
     public bool IsConnected => _serverPeer is { ConnectionState: ConnectionState.Connected };
+    public bool IsConnecting => _isConnecting;
     public int LocalPlayerId { get; private set; } = -1;
     public string ZoneName { get; private set; } = CombatRules.ZoneDisplayName(ZoneId.Sanctuary);
     public ZoneId CurrentZone { get; private set; } = ZoneId.Sanctuary;
@@ -36,6 +38,7 @@ public sealed class NetClient : IDisposable
 
         _listener.PeerConnectedEvent += peer =>
         {
+            _isConnecting = false;
             _serverPeer = peer;
             StatusText = "已连接，正在入世...";
             var joinBytes = WirePacket.Encode(WirePacket.TypeJoin, new ClientJoinMessage { Name = _pendingName });
@@ -44,6 +47,7 @@ public sealed class NetClient : IDisposable
 
         _listener.PeerDisconnectedEvent += (_, info) =>
         {
+            _isConnecting = false;
             _serverPeer = null;
             LocalPlayerId = -1;
             StatusText = $"连接已断开 ({info.Reason})";
@@ -116,6 +120,7 @@ public sealed class NetClient : IDisposable
         Disconnect();
         _pendingName = string.IsNullOrWhiteSpace(playerName) ? "山门凡人" : playerName.Trim();
         _lastSeenEventId = 0;
+        _isConnecting = true;
         StatusText = $"正在连接 {host}:{port} ...";
         _net.Start();
         _net.Connect(host, port, "chenxian-ji-v1");
@@ -154,6 +159,7 @@ public sealed class NetClient : IDisposable
         {
             _net.Stop();
         }
+        _isConnecting = false;
         _serverPeer = null;
         LocalPlayerId = -1;
         LatestSnapshot = null;

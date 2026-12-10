@@ -83,6 +83,8 @@ public sealed partial class GameMain : Node3D
     private bool _autoOpenCodex;
     private bool _autoDemoSkill;
     private bool _autoShowcaseVfx;
+    private bool _autoConnect;
+    private float _reconnectCooldown;
     private bool _didAutoSwitch;
     private bool _didDemoSkill;
 
@@ -181,6 +183,8 @@ public sealed partial class GameMain : Node3D
         }
         if (cmdArgs.Contains("--autoconnect"))
         {
+            _autoConnect = true;
+            _reconnectCooldown = 1.0f;
             StartConnect();
         }
     }
@@ -314,6 +318,22 @@ public sealed partial class GameMain : Node3D
                 _loginPanel.Visible = false;
                 _aimReticle.Visible = true;
             }
+            else if (_autoConnect && !_net.IsConnected)
+            {
+                if (_net.IsConnecting)
+                {
+                    _reconnectCooldown = 0.8f;
+                }
+                else
+                {
+                    _reconnectCooldown -= dt;
+                    if (_reconnectCooldown <= 0f)
+                    {
+                        _reconnectCooldown = 1.0f;
+                        StartConnect();
+                    }
+                }
+            }
         }
         else if (!_net.IsConnected)
         {
@@ -322,6 +342,7 @@ public sealed partial class GameMain : Node3D
             _mortalPanel.Close();
             _codexPanel.Close();
             _loginStatus.Text = _net.StatusText;
+            _reconnectCooldown = 0.6f;
         }
 
         if (_autoSwitchWilds && !_didAutoSwitch && _net.IsConnected && _net.LocalPlayerId > 0)
