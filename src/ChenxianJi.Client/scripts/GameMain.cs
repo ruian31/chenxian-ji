@@ -566,15 +566,18 @@ public sealed partial class GameMain : Node3D
         return false;
     }
 
-    private static bool IsBelowMoveSurface(Vector3 point)
-    {
-        if (WorldTerrain.IsOnBridge(point.X, point.Z) || WorldTerrain.IsOnPier(point.X, point.Z))
-            return point.Y <= WorldTerrain.GetGroundHeight(point.X, point.Z);
+    private static bool IsBelowMoveSurface(Vector3 point) =>
+        point.Y <= GetMoveSurfaceHeight(point.X, point.Z, ZoneId.Sanctuary) + 0.001f; // Ray-to-water rounding.
 
-        var height = MathF.Max(WorldTerrain.WaterLevel, WorldTerrain.GetTerrainMeshHeight(point.X, point.Z));
-        if (point.X <= WorldTerrain.MountainTrailStartX && point.Z >= 44f && height > WorldTerrain.WaterLevel)
-            height = MathF.Max(height, WorldTerrain.GetGroundHeight(point.X, point.Z));
-        return point.Y <= height;
+    private static float GetMoveSurfaceHeight(float x, float z, ZoneId zone)
+    {
+        if (zone != ZoneId.Sanctuary || WorldTerrain.IsOnBridge(x, z) || WorldTerrain.IsOnPier(x, z))
+            return WorldTerrain.GetGroundHeight(x, z, zone);
+
+        var height = MathF.Max(WorldTerrain.WaterLevel, WorldTerrain.GetTerrainMeshHeight(x, z));
+        if (x <= WorldTerrain.MountainTrailStartX && z >= 44f && height > WorldTerrain.WaterLevel)
+            height = MathF.Max(height, WorldTerrain.GetGroundHeight(x, z));
+        return height;
     }
 
     private void UpdateMouseAim()
@@ -585,12 +588,12 @@ public sealed partial class GameMain : Node3D
         var rayDir = _camera.ProjectRayNormal(mousePos);
         if (MathF.Abs(rayDir.Y) < 0.001f) return;
 
-        var planeY = _hasLocalPlayer ? _localPlayerPos.Y : 0f;
+        var planeY = _hasLocalPlayer ? MathF.Max(_localPlayerPos.Y, WorldTerrain.WaterLevel) : 0f;
         var t = (planeY - rayOrigin.Y) / rayDir.Y;
         if (t <= 0f) return;
 
         var hit = rayOrigin + rayDir * t;
-        var hitGroundY = WorldTerrain.GetGroundHeight(hit.X, hit.Z, _activeZone);
+        var hitGroundY = GetMoveSurfaceHeight(hit.X, hit.Z, _activeZone);
         _aimReticle.Position = new Vector3(hit.X, hitGroundY + 0.06f, hit.Z);
 
         if (_visuals.TryGetValue(_net.LocalPlayerId, out var localVisual))
@@ -763,7 +766,7 @@ public sealed partial class GameMain : Node3D
         _hasLocalPlayer = localActor is not null;
         if (localActor is not null)
         {
-            var localGroundY = WorldTerrain.GetGroundHeight(localActor.X, localActor.Z, snap.Zone);
+            var localGroundY = WorldTerrain.GetActorHeight(localActor.X, localActor.Z, snap.Zone, localActor.IsFlying);
             _localPlayerPos = new Vector3(localActor.X, localGroundY, localActor.Z);
             if (_camOverride is null)
             {

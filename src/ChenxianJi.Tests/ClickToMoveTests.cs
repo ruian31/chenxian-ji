@@ -9,8 +9,9 @@ public sealed class ClickToMoveTests
 {
     [Theory]
     [InlineData(8f, -14f, 8f, -23f, false, 15f)]
-    [InlineData(9f, -12f, 9f, 1f, true, 26f)]
-    public void MoveDestination_TakesShortRouteThroughGateOrOverBridge(
+    [InlineData(9f, -12f, 9f, 1f, true, 14f)]
+    [InlineData(9f, -12f, 9f, -5.5f, true, 7f)]
+    public void MoveDestination_ReachesLandOrWaterThroughGateOrRiver(
         float startX, float startZ, float goalX, float goalZ, bool crossesRiver, float maxLength)
     {
         var world = new WorldSimulation();
@@ -36,7 +37,7 @@ public sealed class ClickToMoveTests
 
             if (crossesRiver && WorldTerrain.IsWaterSurface(position.X, position.Y))
             {
-                Assert.True(WorldTerrain.IsOnBridge(position.X, position.Y));
+                Assert.False(WorldTerrain.IsOnBridge(position.X, position.Y));
                 usedCrossing = true;
             }
             else if (!crossesRiver && MathF.Abs(position.Y + 18f) < 1.4f)
@@ -48,12 +49,34 @@ public sealed class ClickToMoveTests
 
         Assert.True(usedCrossing);
         Assert.InRange(Vector2.Distance(previous, goal), 0f, 0.02f);
-        Assert.InRange(distance, Vector2.Distance(new Vector2(startX, startZ), goal), maxLength);
+        Assert.InRange(distance, Vector2.Distance(new Vector2(startX, startZ), goal) - 0.02f, maxLength);
         Assert.Equal(ActorStage.Idle, player.Stage);
     }
 
     [Fact]
-    public void MoveDestination_RejectsWaterAndLetsNewClickOrKeyboardTakeOver()
+    public void KeyboardMovement_CanWadeAcrossTheRiver()
+    {
+        var world = new WorldSimulation();
+        var player = world.AddPlayer("阿尘");
+        player.X = 4f;
+        player.Z = -12.8f;
+        Assert.False(WorldTerrain.IsWaterSurface(player.X, player.Z));
+
+        world.QueueInput(player.Id, new ClientInputMessage { MoveZ = 1f });
+        var enteredWater = false;
+        for (int i = 0; i < 90; i++)
+        {
+            world.Step(1f / 30f);
+            enteredWater |= WorldTerrain.GetActorHeight(player.X, player.Z, player.Zone) < WorldTerrain.WaterLevel;
+        }
+
+        Assert.True(enteredWater);
+        Assert.True(player.Z > 0f);
+        Assert.False(WorldTerrain.IsWaterSurface(player.X, player.Z));
+    }
+
+    [Fact]
+    public void MoveDestination_RejectsObstaclesAndLetsNewClickOrKeyboardTakeOver()
     {
         var world = new WorldSimulation();
         var player = world.AddPlayer("阿尘");
@@ -64,7 +87,7 @@ public sealed class ClickToMoveTests
         });
 
         Click(6f, -12.8f);
-        Click(0f, -5.5f);
+        Click(6f, -18f);
         world.Step(1f / 30f);
         Assert.Equal(start, new Vector2(player.X, player.Z));
 

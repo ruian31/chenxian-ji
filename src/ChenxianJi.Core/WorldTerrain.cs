@@ -28,6 +28,7 @@ public static class WorldTerrain
     public const float HarborQuaySurfaceY = HarborGroundY + 0.07f;
     public const float PierDeckY = HarborQuaySurfaceY + 0.005f;
     public const float FarmlandGroundY = 0.30f;
+    private const float BankBlendWidth = 2.4f;
 
     // Each deck starts on the paved quay and extends toward the lake.
     public static IReadOnlyList<HarborPier> HarborPiers { get; } =
@@ -176,9 +177,11 @@ public static class WorldTerrain
     /// Returns the terrain-mesh surface height (carving continuous deep riverbeds UNDER all 4 bridges!).
     /// Used by WorldBuilder to generate the 3D terrain mesh without dirt clipping through bridges.
     /// </summary>
-    public static float GetTerrainMeshHeight(float x, float z)
+    public static float GetTerrainMeshHeight(float x, float z) =>
+        GetTerrainMeshHeight(x, z, SignedWaterDistance(x, z));
+
+    private static float GetTerrainMeshHeight(float x, float z, float waterDist)
     {
-        float waterDist = SignedWaterDistance(x, z);
         float landY = GetLandElevationNoBridges(x, z);
 
         if (waterDist < 0f)
@@ -190,13 +193,26 @@ public static class WorldTerrain
 
         // Gentle bank transition within 2.4m of the water edge (except vertical stone harbor quay)
         bool onQuay = x >= -52.5f && x <= -21.5f && z >= -13.5f && z <= 16.5f;
-        if (!onQuay && waterDist < 2.4f)
+        if (!onQuay && waterDist < BankBlendWidth)
         {
-            float bankT = SmoothStep(0f, 2.4f, waterDist);
+            float bankT = SmoothStep(0f, BankBlendWidth, waterDist);
             return Lerp(WaterLevel + 0.08f, landY, bankT);
         }
 
         return landY;
+    }
+
+    public static float GetActorHeight(float x, float z, ZoneId zone, bool isFlying = false)
+    {
+        if (zone != ZoneId.Sanctuary || IsOnBridge(x, z) || IsOnPier(x, z))
+            return GetGroundHeight(x, z, zone);
+
+        float waterDist = SignedWaterDistance(x, z);
+        if (waterDist >= BankBlendWidth)
+            return GetGroundHeight(x, z, zone);
+
+        float height = GetTerrainMeshHeight(x, z, waterDist);
+        return isFlying ? MathF.Max(height, WaterLevel) : height;
     }
 
     /// <summary>

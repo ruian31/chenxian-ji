@@ -84,20 +84,11 @@ public static class WorldCollisions
         new(68.0f, 60.0f, 2.20f, 1.75f),    // 竹间茅舍
 
         // =========================================================================
-        // 6. PIER TIP GUARDRAILS & OUTER BASIN CLIFF BOUNDARIES (Shorelines resolved smoothly via WorldTerrain SDF!)
+        // 6. OUTER BASIN CLIFF BOUNDARIES
         // =========================================================================
-        .. WorldTerrain.HarborPiers.Select(PierTipBarrier),
         new(67.0f, -25.0f, 21.0f, 11.0f),   // 东北宽幅大瀑布崖壁 (X: 46..88, Z: -36..-14)
         new(64.0f, -59.0f, 24.0f, 23.0f),   // 东北天生桥与崖顶高亭山崖 (X: 40..88, Z: -82..-36)
     ];
-
-    private static BoxCollider2D PierTipBarrier(HarborPier pier)
-    {
-        const float halfDepth = 4f;
-        var (x, z) = pier.At(pier.Length + halfDepth);
-        float halfWidth = pier.Width * 0.5f + PlayerRadius;
-        return pier.FacesWest ? new(x, z, halfDepth, halfWidth) : new(x, z, halfWidth, halfDepth);
-    }
 
     public static readonly IReadOnlyList<CircleCollider2D> Circles =
     [
@@ -194,7 +185,7 @@ public static class WorldCollisions
         var dirY = DefaultCamHeight + camExtraHeight;
         var dirZ = MathF.Cos(camYaw) * DefaultCamHorizontalDist;
 
-        var groundY = WorldTerrain.GetGroundHeight(playerX, playerZ, zone);
+        var groundY = WorldTerrain.GetActorHeight(playerX, playerZ, zone);
         var rayOx = playerX;
         var rayOy = groundY + 1.15f;
         var rayOz = playerZ;
@@ -313,16 +304,12 @@ public static class WorldCollisions
             if (dx * dx + dz * dz < clearance * clearance) return false;
         }
 
-        return zone != ZoneId.Sanctuary || (extraClearance == 0f && CanCrossWater(x, z))
-            || WorldTerrain.SignedWaterDistance(x, z) >= radius;
+        return true;
     }
 
     private static (float X, float Z) OffsetFromBox(float x, float z, BoxCollider2D box) =>
         (x - Math.Clamp(x, box.CenterX - box.HalfX, box.CenterX + box.HalfX),
          z - Math.Clamp(z, box.CenterZ - box.HalfZ, box.CenterZ + box.HalfZ));
-
-    private static bool CanCrossWater(float x, float z) =>
-        WorldTerrain.IsOnBridge(x, z) || WorldTerrain.IsOnPier(x, z);
 
     public static (float X, float Z) ResolvePosition(float x, float z, ZoneId zone, float radius = PlayerRadius)
     {
@@ -380,24 +367,6 @@ public static class WorldCollisions
                     else
                     {
                         z += minDist;
-                    }
-                }
-            }
-            // Smooth SDF shoreline water collision (open on all 4 bridges and 3 wooden piers!)
-            if (zone == ZoneId.Sanctuary && !CanCrossWater(x, z))
-            {
-                var waterDist = WorldTerrain.SignedWaterDistance(x, z);
-                if (waterDist < radius)
-                {
-                    const float eps = 0.25f;
-                    var gx = WorldTerrain.SignedWaterDistance(x + eps, z) - WorldTerrain.SignedWaterDistance(x - eps, z);
-                    var gz = WorldTerrain.SignedWaterDistance(x, z + eps) - WorldTerrain.SignedWaterDistance(x, z - eps);
-                    var gLen = MathF.Sqrt(gx * gx + gz * gz);
-                    var push = radius - waterDist + 0.02f;
-                    if (gLen > 1e-4f)
-                    {
-                        x += (gx / gLen) * push;
-                        z += (gz / gLen) * push;
                     }
                 }
             }

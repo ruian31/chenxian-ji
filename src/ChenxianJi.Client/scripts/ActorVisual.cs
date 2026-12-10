@@ -17,6 +17,7 @@ public sealed partial class ActorVisual : Node3D
     private Node3D? _rightLeg;
     private Node3D? _leftArm;
     private Node3D? _rightArm;
+    private Node3D? _heldSword;
 
     // Beast-specific articulated animator & live telegraph
     private BeastAnimator? _beastAnim;
@@ -78,7 +79,7 @@ public sealed partial class ActorVisual : Node3D
         _beastDef = BeastCatalog.Get(snap.Species);
         _isBeast = _beastDef is not null;
 
-        Position = new Vector3(snap.X, WorldTerrain.GetGroundHeight(snap.X, snap.Z, snap.Zone), snap.Z);
+        Position = new Vector3(snap.X, WorldTerrain.GetActorHeight(snap.X, snap.Z, snap.Zone, snap.IsFlying), snap.Z);
         _targetPos = Position;
 
         var shadowSize = _isDummy ? 2.3f : _isBeast ? MathF.Max(1.35f, _beastDef!.Radius * 2.5f) : 1.35f;
@@ -216,11 +217,12 @@ public sealed partial class ActorVisual : Node3D
         _rightLeg = rig.FindChild("LegR", recursive: true, owned: false) as Node3D;
         _leftArm = rig.FindChild("ArmL", recursive: true, owned: false) as Node3D;
         _rightArm = rig.FindChild("ArmR", recursive: true, owned: false) as Node3D;
+        _heldSword = rig.FindChild("SwordPivot", recursive: true, owned: false) as Node3D;
     }
 
     public void ApplySnapshot(ActorSnapshot snap, bool snapImmediate = false)
     {
-        _targetPos = new Vector3(snap.X, WorldTerrain.GetGroundHeight(snap.X, snap.Z, snap.Zone), snap.Z);
+        _targetPos = new Vector3(snap.X, WorldTerrain.GetActorHeight(snap.X, snap.Z, snap.Zone, snap.IsFlying), snap.Z);
         if (snapImmediate)
         {
             Position = _targetPos;
@@ -458,11 +460,14 @@ public sealed partial class ActorVisual : Node3D
         _idleTime += dt;
         var prev = Position;
         Position = Position.Lerp(_targetPos, MathF.Min(1f, dt * 13f));
-        var moveSpeed = Position.DistanceTo(prev) / MathF.Max(0.001f, dt);
+        var displacement = Position - prev;
+        var planarMovement = new Vector2(displacement.X, displacement.Z);
+        var moveSpeed = (_isBeast ? displacement.Length() : planarMovement.Length()) / MathF.Max(0.001f, dt);
         var rawMoving = Math.Clamp(moveSpeed / (_isBeast ? 2.6f : 4.0f), 0f, 1.15f);
 
+        var targetYaw = _isBeast || _isDummy ? _targetYaw : UpdateSwimFacing(dt, planarMovement, moveSpeed);
         var curYaw = _modelRoot.Rotation.Y;
-        var nextYaw = Mathf.LerpAngle(curYaw, _targetYaw, MathF.Min(1f, dt * (_isBeast ? 9.5f : 16f)));
+        var nextYaw = Mathf.LerpAngle(curYaw, targetYaw, MathF.Min(1f, dt * (_isBeast ? 9.5f : 16f)));
 
         if (_isBeast)
         {
@@ -534,6 +539,7 @@ public sealed partial class ActorVisual : Node3D
             : MathF.Abs(MathF.Sin(_walkPhase)) * 0.055f * moving + breath;
         _modelRoot.Position = new Vector3(0f, (_isDodging ? 0.22f : 0f) + bob, 0f);
         _modelRoot.Rotation = new Vector3(0f, nextYaw, 0f);
+        ApplySwimmingPose(dt, moving, nextYaw);
     }
 
     private void AnimateBeast(float dt, float moving, float nextYaw)
