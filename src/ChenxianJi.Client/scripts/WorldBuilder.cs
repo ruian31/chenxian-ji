@@ -141,8 +141,9 @@ public static class WorldBuilder
             scale: 4.0f);
         BuildWaterAndDualWaterfalls(root, lakeWaterMat);
 
-        // 3. Stone embankments, city flagstones, 4 aligned stone arch bridges (zero dirt clipping!) & SW mountain staircase
+        // 3. Stone embankments, paved streets, bridges and the southwest mountain trail
         BuildRoadsEmbankmentsAndBridges(root);
+        BuildMountainTrail(root);
 
         // 4. Region A: North Walled City (72m x 56m, 6 towers, South Gate, Grand Pagoda & 24+ Four-Quarter buildings)
         var (teleportRune, forgeFireLight, swayingClothRacks) = BuildNorthWalledCity(root, font);
@@ -215,7 +216,7 @@ public static class WorldBuilder
 
     private static float DistanceToRoads(float x, float z)
     {
-        float minD = 999f;
+        float minD = DistanceToMountainTrail(x, z);
         foreach (var poly in BasinRoadPolylines)
         {
             for (int i = 0; i < poly.Length - 1; i++)
@@ -232,6 +233,14 @@ public static class WorldBuilder
             }
         }
         return minD;
+    }
+
+    private static float DistanceToMountainTrail(float x, float z)
+    {
+        float along = Math.Clamp(WorldTerrain.MountainTrailStartX - x, 0f, WorldTerrain.MountainTrailLength);
+        float dx = x - (WorldTerrain.MountainTrailStartX - along);
+        float dz = z - WorldTerrain.MountainTrailZ(along);
+        return MathF.Sqrt(dx * dx + dz * dz) - WorldTerrain.MountainTrailHalfWidth;
     }
 
     private static void BuildBasinTerrainMesh(Node3D parent)
@@ -477,17 +486,14 @@ public static class WorldBuilder
     }
 
     // =========================================================================
-    // 3. ROADS, STONE EMBANKMENTS, FOUR BRIDGES & SW MOUNTAIN STAIRS
+    // 3. ROADS, STONE EMBANKMENTS & FOUR BRIDGES
     // =========================================================================
     private static void BuildRoadsEmbankmentsAndBridges(Node3D parent)
     {
         var flagstoneAxis = ArtKit.CreateCourtyardStoneMat(new Vector2(3.6f, 22f));
         var flagstoneCross = ArtKit.CreateCourtyardStoneMat(new Vector2(20f, 2.5f));
         var flagstonePlaza = ArtKit.CreateCourtyardStoneMat(new Vector2(8f, 8f));
-        var earthRoad = ArtKit.CreateEarthPathMat(new Vector2(2.4f, 16f));
         var stoneRetain = MakeMat(new Color(0.48f, 0.51f, 0.52f), 0.88f);
-        var copingMat = MakeMat(new Color(0.76f, 0.77f, 0.72f), 0.80f);
-        var woodRailMat = MakeMat(new Color(0.44f, 0.30f, 0.19f), 0.86f);
 
         // City paved flagstone avenue network (Y = CityGroundY + 0.03)
         float cy = WorldTerrain.CityGroundY + 0.025f;
@@ -524,32 +530,71 @@ public static class WorldBuilder
 
         // Bridge ④: 田南石拱桥 (center (36, 37), angled +0.55 rad spanning Farmland <-> SE Bamboo Grove)
         PlaceBlenderAsset(parent, "long_stone_bridge", new Vector3(36.0f, 0.60f, 37.0f), 0.55f, new Vector3(0.98f, 1.05f, 0.84f));
+    }
 
-        // =========================================================================
-        // SOUTHWEST MOUNTAIN STONE STAIRCASE TRAIL ((-26, 52) -> (-76, 66))
-        // =========================================================================
-        const int stairSteps = 34;
-        for (int i = 0; i < stairSteps; i++)
+    private static void BuildMountainTrail(Node3D parent)
+    {
+        var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetSmoothGroup(uint.MaxValue);
+        var rng = new Random(52);
+
+        Vector3 Edge(float along, float side, float y) => new(
+            WorldTerrain.MountainTrailStartX - along, y,
+            WorldTerrain.MountainTrailZ(along) + side * WorldTerrain.MountainTrailHalfWidth);
+
+        static Vector3 Bury(Vector3 edge) => new(edge.X, WorldTerrain.GetTerrainMeshHeight(edge.X, edge.Z) - 0.07f, edge.Z);
+
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
         {
-            float t = i / (float)(stairSteps - 1);
-            float sx = -26f - t * 48f;
-            float sz = 51.5f + t * 14.5f + MathF.Sin(t * MathF.PI * 2.2f) * 3.2f;
-            float sy = Gy(sx, sz);
-            float nextX = -26f - (t + 0.03f) * 48f;
-            float nextZ = 51.5f + (t + 0.03f) * 14.5f + MathF.Sin((t + 0.03f) * MathF.PI * 2.2f) * 3.2f;
-            float yaw = MathF.Atan2(nextX - sx, nextZ - sz);
+            surface.SetColor(color);
+            surface.SetUV(Vector2.Zero); surface.AddVertex(a);
+            surface.SetUV(Vector2.Right); surface.AddVertex(b);
+            surface.SetUV(Vector2.One); surface.AddVertex(c);
+            surface.SetUV(Vector2.Zero); surface.AddVertex(a);
+            surface.SetUV(Vector2.One); surface.AddVertex(c);
+            surface.SetUV(Vector2.Down); surface.AddVertex(d);
+        }
 
-            var stepNode = new Node3D { Position = new Vector3(sx, sy, sz), Rotation = new Vector3(0, yaw, 0) };
-            parent.AddChild(stepNode);
-            AddBox(stepNode, new Vector3(0, -0.04f, 0), new Vector3(3.2f, 0.24f, 1.45f), copingMat);
-            if (i % 2 == 0)
+        var stone = new Color(0.59f, 0.57f, 0.51f);
+        var mortar = new Color(0.26f, 0.24f, 0.20f);
+        foreach (var (start, end) in WorldTerrain.MountainTrailFlights)
+        {
+            for (int step = start; step < end; step++)
             {
-                AddCylinder(stepNode, new Vector3(-1.55f, 0.52f, 0), 0.07f, 1.05f, woodRailMat, segments: 6);
-                AddCylinder(stepNode, new Vector3(1.55f, 0.52f, 0), 0.07f, 1.05f, woodRailMat, segments: 6);
-                AddBox(stepNode, new Vector3(-1.55f, 0.88f, 0), new Vector3(0.09f, 0.09f, 2.8f), woodRailMat);
-                AddBox(stepNode, new Vector3(1.55f, 0.88f, 0), new Vector3(0.09f, 0.09f, 2.8f), woodRailMat);
+                float y = WorldTerrain.MountainTreadHeight(step);
+                float jointA = -0.55f + rng.NextSingle() * 0.43f;
+                float jointB = 0.12f + rng.NextSingle() * 0.43f;
+                float[] cuts = [-1f, jointA - 0.021f, jointA + 0.021f, jointB - 0.021f, jointB + 0.021f, 1f];
+                for (int i = 0; i < cuts.Length - 1; i++)
+                {
+                    var tint = i % 2 == 0 ? stone.Lerp(Colors.White, 0.15f + 0.55f * rng.NextSingle()) : mortar;
+                    var frontLeft = Edge(step, cuts[i], y);
+                    var frontRight = Edge(step, cuts[i + 1], y);
+                    var backLeft = Edge(step + 1, cuts[i], y);
+                    var backRight = Edge(step + 1, cuts[i + 1], y);
+                    Quad(frontLeft, frontRight, backRight, backLeft, tint);
+                    Quad(Bury(frontLeft), Bury(frontRight), frontRight, frontLeft, tint.Darkened(0.16f));
+                }
+
+                var fl = Edge(step, -1f, y);
+                var fr = Edge(step, 1f, y);
+                var bl = Edge(step + 1, -1f, y);
+                var br = Edge(step + 1, 1f, y);
+                Quad(fl, bl, Bury(bl), Bury(fl), mortar);
+                Quad(br, fr, Bury(fr), Bury(br), mortar);
+                if (step == end - 1) Quad(bl, br, Bury(br), Bury(bl), mortar);
             }
         }
+
+        surface.GenerateNormals();
+        surface.GenerateTangents();
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = "MountainTrailTreads",
+            Mesh = surface.Commit(),
+            MaterialOverride = ArtKit.CreateMountainTreadMat(),
+        });
     }
 
     // =========================================================================
@@ -1154,6 +1199,7 @@ public static class WorldBuilder
 
                 float jx = x + (float)(rng.NextDouble() - 0.5) * 1.5f;
                 float jz = z + (float)(rng.NextDouble() - 0.5) * 1.5f;
+                if (DistanceToMountainTrail(jx, jz) < 0.22f) continue;
                 float y = WorldTerrain.GetTerrainMeshHeight(jx, jz);
                 if (y > 9.0f) continue;
 
@@ -1389,7 +1435,7 @@ public static class WorldBuilder
         foreach (var (tx, tz, s) in new[]
         {
             (-42f, -34f, 1.20f), (-40f, -62f, 1.30f), (42f, -34f, 1.20f), (44f, -54f, 1.25f),
-            (-64f, 56f, 1.30f), (-52f, 62f, 1.22f), (-38f, 58f, 1.18f), (-30f, 46f, 1.15f),
+            (-64f, 55f, 1.30f), (-52f, 66f, 1.22f), (-38f, 54f, 1.18f), (-30f, 46f, 1.15f),
             (-8f, 60f, 1.20f), (6f, 62f, 1.15f), (32f, 52f, 1.18f), (70f, 16f, 1.28f),
             (68f, -6f, 1.22f), (-76f, -18f, 1.25f), (-74f, 38f, 1.28f),
             (-58f, 48f, 1.15f), (-44f, 52f, 1.12f), (-26f, 62f, 1.20f), (2f, 48f, 1.15f),

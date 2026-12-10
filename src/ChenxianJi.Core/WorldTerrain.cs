@@ -37,6 +37,23 @@ public static class WorldTerrain
         new(-44.5f, 15.15f, 4.8f, 6.35f, FacesWest: false),
     ];
 
+    public const float MountainTrailStartX = -26f;
+    public const int MountainTrailLength = 48;
+    public const float MountainTrailHalfWidth = 1.55f;
+
+    // Distances west of the trailhead. Earth landings link the stone flights.
+    public static IReadOnlyList<(int Start, int End)> MountainTrailFlights { get; } =
+        [(2, 12), (14, 28), (31, 44)];
+
+    public static float MountainTrailZ(float along)
+    {
+        float t = along / MountainTrailLength;
+        return 51.5f + 14.5f * t + MathF.Sin(t * MathF.PI * 2.2f) * 3.2f;
+    }
+
+    public static float MountainTreadHeight(int step) =>
+        MountainSlopeHeight(MountainTrailStartX - (step + 1), MountainTrailZ(step + 1)) + 0.025f;
+
     // Continuous Main East-West River polyline (NE Plunge Pool -> Bridge ③ -> Inner Harbor Bay -> West Lake)
     private static readonly (float X, float Z, float HalfWidth)[] MainRiverPts =
     [
@@ -227,7 +244,20 @@ public static class WorldTerrain
 
         if (IsOnPier(x, z)) return PierDeckY;
 
-        return GetLandElevationNoBridges(x, z);
+        float landY = GetLandElevationNoBridges(x, z);
+        float along = MountainTrailStartX - x;
+        if (along >= 0f && along < MountainTrailLength)
+        {
+            float across = MathF.Abs(z - MountainTrailZ(along));
+            if (across <= MountainTrailHalfWidth)
+            {
+                foreach (var (start, end) in MountainTrailFlights)
+                    if (along >= start && along < end)
+                        return MountainTreadHeight((int)along);
+            }
+        }
+
+        return landY;
     }
 
     private static float GetLandElevationNoBridges(float x, float z)
@@ -258,11 +288,17 @@ public static class WorldTerrain
         if (dWestShore < 10.5f)
             return 0.55f + (1f - SmoothStep(2.0f, 10.5f, dWestShore)) * 1.15f;
 
-        // Southwest Mountain Staircase Trail (X <= -24, Z >= 44)
+        // Grade the trail bed across the hillside. Stone treads sit above this smooth surface.
         if (x <= -24f && z >= 44f)
         {
-            var along = Math.Clamp(((-24f - x) * 0.85f + (z - 46f) * 0.55f) / 56f, 0f, 1f);
-            return 0.34f + SmoothStep(0f, 1f, along) * 8.2f;
+            float slopeY = MountainSlopeHeight(x, z);
+            float along = MountainTrailStartX - x;
+            if (along < -2f || along > MountainTrailLength + 2f) return slopeY;
+
+            float centerZ = MountainTrailZ(along);
+            float shoulder = SmoothStep(MountainTrailHalfWidth + 0.8f, MountainTrailHalfWidth + 2.4f, MathF.Abs(z - centerZ));
+            float endBlend = SmoothStep(-2f, 1f, along) * (1f - SmoothStep(MountainTrailLength - 1f, MountainTrailLength + 2f, along));
+            return Lerp(slopeY, MountainSlopeHeight(x, centerZ), (1f - shoulder) * endBlend);
         }
 
         // Southeast Bamboo Grove Foothills (X >= 36, Z >= 34)
@@ -276,6 +312,12 @@ public static class WorldTerrain
         // Gentle terraced relief across the Farmland valley
         var subtle = MathF.Sin(x * 0.055f) * MathF.Cos(z * 0.065f) * 0.06f;
         return FarmlandGroundY + subtle;
+    }
+
+    private static float MountainSlopeHeight(float x, float z)
+    {
+        float ascent = ((-24f - x) * 0.85f + (z - 46f) * 0.55f) / 56f;
+        return 0.34f + SmoothStep(0f, 1f, ascent) * 8.2f;
     }
 
     private static float PolylineSdf(float px, float pz, (float X, float Z, float HalfWidth)[] pts)

@@ -113,6 +113,13 @@ public static class ArtKit
     public static StandardMaterial3D CreateCourtyardStoneMat(Vector2 uvScale) =>
         BuildTexturedPbr("stone_courtyard", new Color(0.82f, 0.80f, 0.75f), roughness: 0.86f, normalScale: 0.98f, uvScale: uvScale);
 
+    public static StandardMaterial3D CreateMountainTreadMat()
+    {
+        var mat = BuildTexturedPbr("stone_carved", Colors.White, roughness: 0.94f, normalScale: 0.75f);
+        mat.VertexColorUseAsAlbedo = true;
+        return mat;
+    }
+
     public static StandardMaterial3D CreateSageMeadowMat(Vector2 uvScale) =>
         BuildTexturedPbr("meadow_grass", Colors.White, roughness: 0.94f, normalScale: 0.80f, uvScale: uvScale);
 

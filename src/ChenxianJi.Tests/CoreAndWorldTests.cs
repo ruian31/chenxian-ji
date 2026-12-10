@@ -239,6 +239,34 @@ public sealed class CoreAndWorldTests
     }
 
     [Fact]
+    public void MountainTrail_TreadsSeatAboveTerrainAndRemainWalkable()
+    {
+        for (float along = 0f; along < WorldTerrain.MountainTrailLength; along += 0.25f)
+        {
+            float x = WorldTerrain.MountainTrailStartX - along;
+            float z = WorldTerrain.MountainTrailZ(along);
+            var (walkX, walkZ) = WorldCollisions.ResolvePosition(x, z);
+            Assert.Equal(x, walkX, 3);
+            Assert.Equal(z, walkZ, 3);
+
+            foreach (float offset in new[] { -1.3f, 0f, 1.3f })
+            {
+                float terrain = WorldTerrain.GetTerrainMeshHeight(x, z + offset);
+                float feet = WorldTerrain.GetGroundHeight(x, z + offset);
+                if (WorldTerrain.MountainTrailFlights.Any(flight => along >= flight.Start && along < flight.End))
+                {
+                    Assert.Equal(WorldTerrain.MountainTreadHeight((int)along), feet);
+                    Assert.InRange(feet - terrain, 0.01f, 0.30f);
+                }
+                else
+                {
+                    Assert.Equal(terrain, feet);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void HarborPierDecks_ConnectToQuayAndCoverOnlyTheirFootprints()
     {
         foreach (var pier in WorldTerrain.HarborPiers)
