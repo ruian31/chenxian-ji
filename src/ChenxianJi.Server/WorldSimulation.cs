@@ -171,9 +171,9 @@ public sealed class WorldSimulation
 
     public WorldSimulation()
     {
-        // Sanctuary bots
-        SpawnBot("巡山弟子·沈渡", realmRank: 1, x: 5.5f, z: -2.0f, isDummy: false);
-        SpawnBot("演武石傀", realmRank: 2, x: 0f, z: -13.5f, isDummy: true);
+        // Sanctuary bots (South Gate Plaza patrol disciple & City central axis practice golem)
+        SpawnBot("巡山弟子·沈渡", realmRank: 1, x: 5.5f, z: -11.0f, isDummy: false);
+        SpawnBot("演武石傀", realmRank: 2, x: 0f, z: -45.5f, isDummy: true);
 
         // Spawn all 17 wild spirit beasts in 幽翠灵林
         foreach (var beast in BeastCatalog.All)
@@ -260,9 +260,9 @@ public sealed class WorldSimulation
             Spirit = mortal.MaxSpirit,
             MaxSpirit = mortal.MaxSpirit,
             X = offsetX,
-            Z = 8.2f,
+            Z = -10.5f,
             FacingX = 0f,
-            FacingZ = 1f,
+            FacingZ = -1f,
         };
         _actors[id] = actor;
         SetNotice($"{clean} 踏入了尘仙山门（可体验凡居坊生计，或直奔北侧传送阵进入「幽翠灵林」狩猎 17 种妖兽）。");
@@ -944,7 +944,7 @@ public sealed class WorldSimulation
             else
             {
                 player.X = 0f;
-                player.Z = 8.2f;
+                player.Z = -10.5f;
             }
             Emit(player, ActionKind.Interact, ElementType.Frost, player.X, player.Z, "护体灵符 · 撤回阵口", colorHex: "#ffe69c");
             SetNotice($"⚠ {player.Name} 遭 {attackerName}「{skillName}」重创，护体灵符自动触发，已撤回阵口调息！");
@@ -1444,7 +1444,7 @@ public sealed class WorldSimulation
         {
             actor.Zone = ZoneId.Sanctuary;
             actor.X = 0f;
-            actor.Z = -14.8f;
+            actor.Z = -67.8f;
             actor.FacingX = 0f;
             actor.FacingZ = 1f;
             actor.Hp = actor.MaxHp;

@@ -54,8 +54,8 @@ public sealed partial class GameMain : Node3D
     private ActionKind _queuedAction = ActionKind.None;
     private float _inputSendAccum;
     private float _animTime;
-    private float _orthoSize = 18.6f;
-    private Vector3 _camFocus = new(0f, 0f, 7.0f);
+    private float _orthoSize = 22.0f;
+    private Vector3 _camFocus = new(0f, WorldTerrain.PlazaGroundY, -10.5f);
     private float _camYaw = BaseCamYaw;
     private float _manualBaseYaw = BaseCamYaw;
     private float _targetCamYaw = BaseCamYaw;
@@ -68,7 +68,7 @@ public sealed partial class GameMain : Node3D
     private float _occludedTimer;
     private float _clearTimer;
     private float _manualHoldTimer;
-    private Vector3 _localPlayerPos = new(0f, 0f, 8.2f);
+    private Vector3 _localPlayerPos = new(0f, WorldTerrain.PlazaGroundY, -10.5f);
     private bool _hasLocalPlayer;
     private Vector2 _lastAim = new(0f, 1f);
     private string _nearbySiteId = "";
@@ -109,7 +109,7 @@ public sealed partial class GameMain : Node3D
             Projection = Camera3D.ProjectionType.Orthogonal,
             Size = _orthoSize,
             Near = 0.2f,
-            Far = 160f,
+            Far = 460f,
             Current = true,
             Position = _camFocus + ComputeCameraOffset(_camYaw, 0f),
         };
@@ -171,12 +171,18 @@ public sealed partial class GameMain : Node3D
                 var p = cmdArgs[i + 1].Split(',');
                 if (p.Length >= 2 && float.TryParse(p[0], out var cx) && float.TryParse(p[1], out var cz))
                 {
-                    _camOverride = new Vector3(cx, 0f, cz);
+                    _camOverride = new Vector3(cx, WorldTerrain.GetGroundHeight(cx, cz, ZoneId.Sanctuary), cz);
                     _camFocus = _camOverride.Value;
                     if (p.Length >= 3 && float.TryParse(p[2], out var sz))
                     {
                         _orthoSize = sz;
                         _camera.Size = sz;
+                    }
+                    if (p.Length >= 4 && float.TryParse(p[3], out var yawDeg))
+                    {
+                        _camYaw = yawDeg * (MathF.PI / 180f);
+                        _manualBaseYaw = _camYaw;
+                        _targetCamYaw = _camYaw;
                     }
                 }
             }
@@ -242,9 +248,9 @@ public sealed partial class GameMain : Node3D
             else if (mb.Pressed)
             {
                 if (mb.ButtonIndex == MouseButton.WheelUp)
-                    _orthoSize = Math.Clamp(_orthoSize - 1.2f, 13.5f, 34.0f);
+                    _orthoSize = Math.Clamp(_orthoSize - 2.0f, 13.5f, 96.0f);
                 else if (mb.ButtonIndex == MouseButton.WheelDown)
-                    _orthoSize = Math.Clamp(_orthoSize + 1.2f, 13.5f, 34.0f);
+                    _orthoSize = Math.Clamp(_orthoSize + 2.0f, 13.5f, 96.0f);
                 else if (mb.ButtonIndex == MouseButton.Middle && !IsAnyModalOpen())
                     ResetCameraOrbit();
                 else if (mb.ButtonIndex == MouseButton.Left && !IsAnyModalOpen())
@@ -274,8 +280,14 @@ public sealed partial class GameMain : Node3D
         _manualHoldTimer = 0.8f;
     }
 
-    private static Vector3 ComputeCameraOffset(float yaw, float extraHeight) =>
-        new(MathF.Sin(yaw) * CamHorizontalDist, CamBaseHeight + extraHeight, MathF.Cos(yaw) * CamHorizontalDist);
+    private Vector3 ComputeCameraOffset(float yaw, float extraHeight)
+    {
+        var scale = MathF.Max(1f, _orthoSize / 24f);
+        return new(
+            MathF.Sin(yaw) * CamHorizontalDist * scale,
+            (CamBaseHeight + extraHeight) * scale,
+            MathF.Cos(yaw) * CamHorizontalDist * scale);
+    }
 
     private void HandleInteractKey()
     {
@@ -509,11 +521,13 @@ public sealed partial class GameMain : Node3D
         var rayDir = _camera.ProjectRayNormal(mousePos);
         if (MathF.Abs(rayDir.Y) < 0.001f) return;
 
-        var t = -rayOrigin.Y / rayDir.Y;
+        var planeY = _hasLocalPlayer ? _localPlayerPos.Y : 0f;
+        var t = (planeY - rayOrigin.Y) / rayDir.Y;
         if (t <= 0f) return;
 
         var hit = rayOrigin + rayDir * t;
-        _aimReticle.Position = new Vector3(hit.X, 0.05f, hit.Z);
+        var hitGroundY = WorldTerrain.GetGroundHeight(hit.X, hit.Z, _activeZone);
+        _aimReticle.Position = new Vector3(hit.X, hitGroundY + 0.06f, hit.Z);
 
         if (_visuals.TryGetValue(_net.LocalPlayerId, out var localVisual))
         {
@@ -677,7 +691,8 @@ public sealed partial class GameMain : Node3D
 
         if (localActor is not null)
         {
-            _localPlayerPos = new Vector3(localActor.X, 0f, localActor.Z);
+            var localGroundY = WorldTerrain.GetGroundHeight(localActor.X, localActor.Z, snap.Zone);
+            _localPlayerPos = new Vector3(localActor.X, localGroundY, localActor.Z);
             _hasLocalPlayer = true;
             if (_camOverride is null)
             {

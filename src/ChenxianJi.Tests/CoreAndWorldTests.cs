@@ -95,50 +95,66 @@ public sealed class CoreAndWorldTests
     }
 
     [Fact]
-    public void WorldCollisions_BlocksRiverAndPondButAllowsBridgeAndSiteInteraction()
+    public void WorldCollisions_BlocksLakeAndStreamButAllowsFourBridgesAndFishingShore()
     {
-        // Off-bridge into river should be pushed back onto bank
-        var (_, bankZ) = WorldCollisions.ResolvePosition(8.0f, 3.8f);
-        Assert.True(bankZ >= 4.1f, $"Expected player stopped at south riverbank, got Z={bankZ}");
+        // Off-bridge into East City Stream should be pushed out onto bank
+        var (_, eastBankZ) = WorldCollisions.ResolvePosition(25.0f, -8.0f);
+        Assert.True(eastBankZ <= -10.4f || eastBankZ >= -5.6f, $"Expected player stopped at east stream bank, got Z={eastBankZ}");
 
-        // On-bridge center should pass cleanly across stream
-        var (bx, bz) = WorldCollisions.ResolvePosition(0.0f, 2.2f);
-        Assert.Equal(0.0f, bx, 2);
-        Assert.Equal(2.2f, bz, 2);
+        // Bridge ① (City-Harbor Arch Bridge at X=-16, Z=-7) passes cleanly
+        var (b1x, b1z) = WorldCollisions.ResolvePosition(-16.0f, -7.0f);
+        Assert.Equal(-16.0f, b1x, 2);
+        Assert.Equal(-7.0f, b1z, 2);
 
-        // Trying to walk into lotus pond pushes player onto the shore, still within fishing interact radius!
-        var (px, pz) = WorldCollisions.ResolvePosition(-7.2f, 16.0f);
-        var distToPond = MathF.Sqrt((px + 7.2f) * (px + 7.2f) + (pz - 18.0f) * (pz - 18.0f));
-        Assert.True(distToPond >= 3.3f, $"Should not walk inside pond water, dist={distToPond}");
+        // Bridge ② (South Harbor Long Bridge at X=-24, Z=22) passes cleanly
+        var (b2x, b2z) = WorldCollisions.ResolvePosition(-24.0f, 22.0f);
+        Assert.Equal(-24.0f, b2x, 2);
+        Assert.Equal(22.0f, b2z, 2);
+
+        // Bridge ③ (East City Stream Bridge at X=34.5, Z=-8) passes cleanly
+        var (b3x, b3z) = WorldCollisions.ResolvePosition(34.5f, -8.0f);
+        Assert.Equal(34.5f, b3x, 2);
+        Assert.Equal(-8.0f, b3z, 2);
+
+        // Bridge ④ (South Field Arch Bridge at X=38, Z=38.5) passes cleanly
+        var (b4x, b4z) = WorldCollisions.ResolvePosition(38.0f, 38.5f);
+        Assert.Equal(38.0f, b4x, 2);
+        Assert.Equal(38.5f, b4z, 2);
+
+        // Trying to walk into South Creek Bay pushes player onto west shore, still within fishing interact radius!
+        var (px, pz) = WorldCollisions.ResolvePosition(13.0f, 52.0f);
+        Assert.True(px <= 11.7f, $"Should not walk inside South Creek Bay water, got X={px}");
         var site = MortalRules.FindNearestSite(px, pz);
         Assert.NotNull(site);
         Assert.Equal("fishing", site!.Value.Id);
     }
 
     [Fact]
-    public void ExpandedAncientMortalQuarter_BoundsArchwayAndNewSitesWorkEndToEnd()
+    public void MortalBasinWalledCity_WallsGateFourQuartersAndTerrainHeightsWorkEndToEnd()
     {
-        // Expanded south & east-west mortal quarter bounds
-        var (farX, farZ) = WorldCollisions.ResolvePosition(32.0f, 42.0f);
-        Assert.True(farX > 30f && farZ > 40f, $"Expanded mortal bounds should allow (32, 42), got ({farX}, {farZ})");
+        // Expanded basin bounds allow visiting SE bamboo grove & SW mountain stairs
+        var (bamX, bamZ) = WorldCollisions.ResolvePosition(54.0f, 52.0f);
+        Assert.True(bamX > 50f && bamZ > 48f, $"Expected SE bamboo grove walkable, got ({bamX}, {bamZ})");
 
-        // River embankment still blocks across the newly expanded east/west banks
-        var (_, eastBankZ) = WorldCollisions.ResolvePosition(28.0f, 3.8f);
-        Assert.True(eastBankZ >= 4.1f, $"River must still block east bank at X=28, got Z={eastBankZ}");
-
-        // Southern Paifang archway (0, 38.6): center gate is open, side pillars block
-        var (gateX, gateZ) = WorldCollisions.ResolvePosition(0.0f, 38.6f);
+        // Grand South Gate (0, -18) is open, while adjacent South City Wall (-12, -18) & (12, -18) blocks
+        var (gateX, gateZ) = WorldCollisions.ResolvePosition(0.0f, -18.0f);
         Assert.Equal(0.0f, gateX, 2);
-        Assert.Equal(38.6f, gateZ, 2);
-        var (pillarX, pillarZ) = WorldCollisions.ResolvePosition(3.35f, 38.6f);
-        Assert.True(MathF.Abs(pillarX - 3.35f) > 0.2f || MathF.Abs(pillarZ - 38.6f) > 0.2f, "Paifang pillar should collide");
+        Assert.Equal(-18.0f, gateZ, 2);
 
-        // All new major ancient buildings must push players cleanly outside their footprints
+        var (_, wallZ) = WorldCollisions.ResolvePosition(12.0f, -18.0f);
+        Assert.True(MathF.Abs(wallZ - (-18.0f)) > 1.2f, $"South city wall must block at (12,-18), got Z={wallZ}");
+
+        // Terrain heightfield rises smoothly on City Plateau, Bridge ① arch, and SW Mountain Stairs
+        Assert.True(WorldTerrain.GetGroundHeight(0f, -36f) >= 1.15f);
+        Assert.True(WorldTerrain.GetGroundHeight(-16f, -7f) > WorldTerrain.GetGroundHeight(-22f, -7f) + 0.8f);
+        Assert.True(WorldTerrain.GetGroundHeight(-72f, 64f) > WorldTerrain.GetGroundHeight(-24f, 50f) + 5.0f);
+
+        // All major city & farmland buildings must push players cleanly outside their footprints
         foreach (var (bx, bz) in new[]
         {
-            (23.5f, 13.5f), (23.8f, 21.2f), (22.8f, 30.8f),
-            (-24.2f, 23.2f), (-29.8f, 29.8f), (-20.8f, 33.0f),
-            (-11.8f, 34.4f), (-3.8f, 26.8f), (-8.0f, 33.4f),
+            (0.0f, -62.0f), (13.0f, -25.5f), (26.0f, -26.0f), (13.0f, -52.0f),
+            (-25.0f, -52.0f), (26.0f, -52.0f), (19.5f, -31.5f), (11.5f, -13.5f),
+            (45.5f, 16.0f), (15.5f, 20.5f), (60.0f, 48.0f),
         })
         {
             var (rx, rz) = WorldCollisions.ResolvePosition(bx, bz);
@@ -146,7 +162,7 @@ public sealed class CoreAndWorldTests
             Assert.True(pushed > 1.0f, $"Building at ({bx}, {bz}) should block players, pushed={pushed}");
         }
 
-        // Verify all new ancient mortal sites & gameplay actions work
+        // Verify all ancient mortal sites & gameplay actions work
         var world = new WorldSimulation();
         var player = world.AddPlayer("青砚");
         player.Hp = 40;
@@ -191,59 +207,59 @@ public sealed class CoreAndWorldTests
     {
         var baseYaw = MathF.Atan2(8f, 21f);
 
-        // Open village square should NOT be occluded at default camera yaw
-        Assert.False(WorldCollisions.IsCameraOccluded(0.0f, 10.0f, baseYaw));
+        // Open South Gate plaza should NOT be occluded at default camera yaw
+        Assert.False(WorldCollisions.IsCameraOccluded(0.0f, -10.5f, baseYaw));
 
-        // Standing directly behind the tall 2-story tavern (22.8, 30.8) along the north alley (21.5, 26.8)
+        // Standing directly north behind the tall 2-story tavern (13.0, -52.0) at (11.5, -56.0)
         // MUST be detected as occluded from the default SE camera angle!
-        Assert.True(WorldCollisions.IsCameraOccluded(21.5f, 26.8f, baseYaw));
+        Assert.True(WorldCollisions.IsCameraOccluded(11.5f, -56.0f, baseYaw));
 
         // Auto-orbit solver MUST find a clear unobscured camera angle
-        var (clearYaw, extraHeight, found) = WorldCollisions.FindBestClearCameraYaw(21.5f, 26.8f, baseYaw);
+        var (clearYaw, extraHeight, found) = WorldCollisions.FindBestClearCameraYaw(11.5f, -56.0f, baseYaw);
         Assert.True(found, "Expected smart camera to find an unobstructed angle behind the tavern");
-        Assert.False(WorldCollisions.IsCameraOccluded(21.5f, 26.8f, clearYaw, extraHeight));
+        Assert.False(WorldCollisions.IsCameraOccluded(11.5f, -56.0f, clearYaw, extraHeight));
         Assert.True(MathF.Abs(WorldCollisions.NormalizeAngle(clearYaw - baseYaw)) > 0.2f);
     }
 
     [Fact]
-    public void SouthAncientRoadAndQingxiFerryDock_CollisionsPiersAndGameplayWorkEndToEnd()
+    public void HarborPeninsulaAndPiers_CollisionsPiersAndGameplayWorkEndToEnd()
     {
-        // Off-pier into southern Qingxi riverbay must be blocked cleanly at the stone embankment (Z <= 60.0)
-        var (_, shoreZ) = WorldCollisions.ResolvePosition(10.0f, 62.0f);
-        Assert.True(shoreZ <= 60.0f, $"Expected player stopped at southern riverbank, got Z={shoreZ}");
+        // Off-pier into deep West Lake must be blocked cleanly
+        var (lakeX, _) = WorldCollisions.ResolvePosition(-62.0f, -1.0f);
+        Assert.True(lakeX >= -58.0f, $"Expected player stopped at West Lake pier end, got X={lakeX}");
 
-        // Main cargo pier (0, 63.0) & west fishing pier (-15.5, 62.5) must be walkable and hit their sites
-        var (mpX, mpZ) = WorldCollisions.ResolvePosition(0.0f, 63.0f);
-        Assert.Equal(0.0f, mpX, 2);
-        Assert.Equal(63.0f, mpZ, 2);
+        // Main cargo pier (-54.5, -1.0) & south fishing pier (-44.5, 19.5) must be walkable and hit their sites
+        var (mpX, mpZ) = WorldCollisions.ResolvePosition(-54.5f, -1.0f);
+        Assert.Equal(-54.5f, mpX, 2);
+        Assert.Equal(-1.0f, mpZ, 2);
         Assert.Equal("ferry", MortalRules.FindNearestSite(mpX, mpZ)?.Id);
 
-        var (fpX, fpZ) = WorldCollisions.ResolvePosition(-15.5f, 62.5f);
-        Assert.Equal(-15.5f, fpX, 2);
-        Assert.Equal(62.5f, fpZ, 2);
+        var (fpX, fpZ) = WorldCollisions.ResolvePosition(-44.5f, 19.5f);
+        Assert.Equal(-44.5f, fpX, 2);
+        Assert.Equal(19.5f, fpZ, 2);
         Assert.Equal("river_fishing", MortalRules.FindNearestSite(fpX, fpZ)?.Id);
 
-        // Walking past end of main pier into deep water must be stopped before falling off
-        var (_, pierEndZ) = WorldCollisions.ResolvePosition(0.0f, 67.5f);
-        Assert.True(pierEndZ <= 65.7f, $"Expected main pier end to block water fall, got Z={pierEndZ}");
+        // Walking past south tip of fishing pier into deep lake must be stopped
+        var (_, pierEndZ) = WorldCollisions.ResolvePosition(-44.5f, 24.0f);
+        Assert.True(pierEndZ <= 21.4f, $"Expected south fishing pier end to block water fall, got Z={pierEndZ}");
 
-        // New south road & dock structures must block player footprints
+        // Harbor peninsula structures must block player footprints
         foreach (var (bx, bz) in new[]
         {
-            (4.6f, 42.6f), (-16.2f, 49.0f), (-9.2f, 53.8f), (-24.8f, 55.6f), (15.8f, 50.0f),
+            (-31.0f, -7.5f), (-42.0f, -7.5f), (-38.0f, 9.5f), (-28.0f, 9.5f),
         })
         {
             var (rx, rz) = WorldCollisions.ResolvePosition(bx, bz);
             var pushed = MathF.Sqrt((rx - bx) * (rx - bx) + (rz - bz) * (rz - bz));
-            Assert.True(pushed > 0.7f, $"South dock structure at ({bx}, {bz}) should block players, pushed={pushed}");
+            Assert.True(pushed > 1.0f, $"Harbor structure at ({bx}, {bz}) should block players, pushed={pushed}");
         }
 
-        // Smart camera occlusion must detect standing behind Qingxi Post Station (-16.2, 49.0)
+        // Smart camera occlusion must detect standing behind Qingxi Post Station (-31.0, -7.5)
         var baseYaw = MathF.Atan2(8f, 21f);
-        Assert.True(WorldCollisions.IsCameraOccluded(-17.2f, 45.8f, baseYaw));
-        var (clearYaw, extraH, found) = WorldCollisions.FindBestClearCameraYaw(-17.2f, 45.8f, baseYaw);
+        Assert.True(WorldCollisions.IsCameraOccluded(-32.2f, -11.0f, baseYaw));
+        var (clearYaw, extraH, found) = WorldCollisions.FindBestClearCameraYaw(-32.2f, -11.0f, baseYaw);
         Assert.True(found);
-        Assert.False(WorldCollisions.IsCameraOccluded(-17.2f, 45.8f, clearYaw, extraH));
+        Assert.False(WorldCollisions.IsCameraOccluded(-32.2f, -11.0f, clearYaw, extraH));
 
         // End-to-end gameplay: post cargo -> ferry delivery, river fishing, pavilion gaze, cross-realm drop trade
         var world = new WorldSimulation();
@@ -263,7 +279,7 @@ public sealed class CoreAndWorldTests
         Assert.Equal(startCoins + 14, c2.Coins);
         Assert.Contains("ferry", c2.CompletedTasks);
 
-        // River fishing at west fishing pier -> cast -> wait -> reel (+2 fish & completes "river_fishing")
+        // River fishing at south fishing pier -> cast -> wait -> reel (+2 fish & completes "river_fishing")
         var (rf1, _) = world.HandleMortalAction(player.Id, "river_fishing", "cast");
         Assert.True(rf1!.RiverLineInWater);
         for (int i = 0; i < 100; i++) world.Step(0.05f);

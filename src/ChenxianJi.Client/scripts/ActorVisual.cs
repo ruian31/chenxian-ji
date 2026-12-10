@@ -78,7 +78,7 @@ public sealed partial class ActorVisual : Node3D
         _beastDef = BeastCatalog.Get(snap.Species);
         _isBeast = _beastDef is not null;
 
-        Position = new Vector3(snap.X, 0f, snap.Z);
+        Position = new Vector3(snap.X, WorldTerrain.GetGroundHeight(snap.X, snap.Z, snap.Zone), snap.Z);
         _targetPos = Position;
 
         var shadowSize = _isDummy ? 2.3f : _isBeast ? MathF.Max(1.35f, _beastDef!.Radius * 2.5f) : 1.35f;
@@ -220,7 +220,7 @@ public sealed partial class ActorVisual : Node3D
 
     public void ApplySnapshot(ActorSnapshot snap, bool snapImmediate = false)
     {
-        _targetPos = new Vector3(snap.X, 0f, snap.Z);
+        _targetPos = new Vector3(snap.X, WorldTerrain.GetGroundHeight(snap.X, snap.Z, snap.Zone), snap.Z);
         if (snapImmediate)
         {
             Position = _targetPos;

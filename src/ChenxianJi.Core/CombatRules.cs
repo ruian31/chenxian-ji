@@ -52,18 +52,18 @@ public static class CombatRules
     public const int SwordIntentThreshold = 6;
     public const float CounterMultiplier = 1.55f;
 
-    // World bounds (expanded ancient mortal quarter + south ancient road & Qingxi ferry dock: X: [-36, 36], Z: [-22, 68])
-    public const float WorldHalfExtentX = 36f;
-    public const float WorldMinZ = -22f;
-    public const float WorldMaxZ = 68f;
+    // World bounds (Mortal Basin: North Walled City + West Lake & Harbor Peninsula + SE Farmland/Bamboo + Dual Waterfalls)
+    public const float WorldHalfExtentX = 88f;
+    public const float WorldMinZ = -82f;
+    public const float WorldMaxZ = 76f;
 
     public const float WildsHalfExtentX = 16.2f;
     public const float WildsMinZ = -21.0f;
     public const float WildsMaxZ = 14.5f;
 
-    // Key landmark zones
-    public static readonly (float X, float Z, float Radius) SpiritMirrorZone = (0f, -6.5f, 3.2f);
-    public static readonly (float X, float Z, float Radius) SanctuaryPortalZone = (0f, -18.5f, 3.2f);
+    // Key landmark zones (Awakening Stele in front of North Grand Pagoda; Wilds Portal behind Pagoda)
+    public static readonly (float X, float Z, float Radius) SpiritMirrorZone = (0f, -52f, 3.6f);
+    public static readonly (float X, float Z, float Radius) SanctuaryPortalZone = (0f, -70f, 3.6f);
     public static readonly (float X, float Z, float Radius) WildsPortalZone = (0f, 11.2f, 3.2f);
 
     public static string ZoneDisplayName(ZoneId zone) => zone switch
