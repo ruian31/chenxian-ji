@@ -7,4 +7,5 @@ obj/
 *.blend
 *.blend1
 .git-commit-message.txt
+.dev-window.json
 *.log
