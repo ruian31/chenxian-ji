@@ -58,11 +58,11 @@ public static class WorldCollisions
         // =========================================================================
         // 3. SOUTH GATE PLAZA (城门三岔枢纽广场)
         // =========================================================================
-        new(-6.2f, -13.5f, 0.90f, 0.45f),   // 山门驿牌
-        new(11.5f, -13.5f, 1.35f, 1.25f),   // 土地祠
+        new(-6.2f, -14.2f, 0.90f, 0.45f),   // 山门驿牌
+        new(10.5f, -14.2f, 1.35f, 1.25f),   // 土地祠
 
         // =========================================================================
-        // 4. HARBOR PENINSULA BUILDINGS (湖心半岛商港: X in [-52, -22], Z in [-12, 16])
+        // 4. HARBOR PENINSULA BUILDINGS (湖心半岛商港: X in [-52, -22], Z in [-13, 16])
         // =========================================================================
         new(-31.0f, -7.5f, 3.30f, 2.40f),   // 青溪驿站
         new(-42.0f, -7.5f, 3.10f, 2.20f),   // 渡口货栈
@@ -78,41 +78,19 @@ public static class WorldCollisions
         new(23.5f, 24.0f, 1.50f, 0.80f),    // 石磨晒谷架
         new(-5.5f, 5.5f, 2.60f, 1.95f),     // 西缘农舍甲
         new(-6.5f, 34.5f, 2.60f, 1.95f),    // 西缘农舍乙
-        new(45.5f, 16.0f, 2.60f, 2.10f),    // 溪畔水车磨坊
+        new(39.2f, 16.0f, 2.60f, 2.10f),    // 溪畔水车磨坊 (坐落西岸, 水车浸入X=44.5溪流)
         new(-21.0f, 47.0f, 2.65f, 1.95f),   // 南坡小农院甲
         new(-14.0f, 54.5f, 2.65f, 1.95f),   // 南坡小农院乙
         new(68.0f, 60.0f, 2.20f, 1.75f),    // 竹间茅舍
 
         // =========================================================================
-        // 6. WEST LAKE WATER BOUNDARIES (open along Peninsula, 3 Piers, Bridge ① & Bridge ②)
+        // 6. PIER TIP GUARDRAILS & OUTER BASIN CLIFF BOUNDARIES (Shorelines resolved smoothly via WorldTerrain SDF!)
         // =========================================================================
-        new(-62.75f, -47.25f, 25.25f, 34.75f), // 西北外湖与瀑潭 (X: -88..-37.5, Z: -82..-12.5)
-        new(-24.0f, -13.15f, 13.5f, 3.35f),    // 桥①以北内湾 (X: -37.5..-10.5, Z: -16.5..-9.8)
-        new(-73.1f, 18.75f, 14.9f, 31.25f),    // 码头以西深水大湖 (X: -88..-58.2, Z: -12.5..50.0)
-        new(-55.2f, -11.1f, 3.0f, 1.4f),       // 北栈以北水面 (X: -58.2..-52.2, Z: -12.5..-9.7)
-        new(-55.2f, -4.75f, 3.0f, 1.05f),      // 北栈与主栈间水面 (X: -58.2..-52.2, Z: -5.8..-3.7)
-        new(-55.2f, 25.85f, 3.0f, 24.15f),     // 主栈以南西湖水面 (X: -58.2..-52.2, Z: 1.7..50.0)
-        new(-49.7f, 33.1f, 2.5f, 16.9f),       // 钓栈以西水面 (X: -52.2..-47.2, Z: 16.2..50.0)
-        new(-44.5f, 35.85f, 2.7f, 14.15f),     // 钓栈尽头以南水面 (X: -47.2..-41.8, Z: 21.7..50.0)
-        new(-34.3f, 30.1f, 7.5f, 13.9f),       // 钓栈与桥②之间湖面 (X: -41.8..-26.8, Z: 16.2..44.0)
-        new(-15.85f, 11.15f, 5.35f, 15.35f),   // 半岛以东内湾水面 (X: -21.2..-10.5, Z: -4.2..26.5)
-
-        // =========================================================================
-        // 7. EAST WATERFALL, STREAM & SOUTH CREEK BAY (open across Bridge ③ & Bridge ④)
-        // =========================================================================
-        new(67.0f, -23.0f, 21.0f, 13.0f),      // 东北宽幅大瀑布崖壁与瀑潭 (X: 46..88, Z: -36..-10)
-        new(25.1f, -8.0f, 6.1f, 2.2f),         // 城东溪流西段 (X: 19.0..31.2, Z: -10.2..-5.8)
-        new(46.9f, -8.0f, 9.1f, 2.2f),         // 城东溪流东段 (X: 37.8..56.0, Z: -10.2..-5.8)
-        new(51.0f, 9.6f, 2.5f, 15.4f),         // 水车东岸溪流 (X: 48.5..53.5, Z: -5.8..25.0)
-        new(47.0f, 29.5f, 5.0f, 4.5f),         // 桥④上游弯道水面 (X: 42.0..52.0, Z: 25.0..34.0)
-        new(29.5f, 40.75f, 5.5f, 3.75f),       // 桥④下游溪流 (X: 24.0..35.0, Z: 37.0..44.5)
-        new(19.0f, 53.25f, 7.0f, 8.75f),       // 南溪水湾 / 凡居荷塘水面 (X: 12.0..26.0, Z: 44.5..62.0)
-        new(21.0f, 69.0f, 5.0f, 7.0f),         // 南溪出口 (X: 16.0..26.0, Z: 62.0..76.0)
-
-        // =========================================================================
-        // 8. OUTER BASIN CLIFF BOUNDARIES (Northeast Arch Cliff & Far NW Ridge)
-        // =========================================================================
-        new(64.0f, -59.0f, 24.0f, 23.0f),      // 东北天生桥与崖顶高亭山崖 (X: 40..88, Z: -82..-36)
+        new(-64.0f, -1.0f, 6.0f, 3.2f),     // 主货运木栈尽头水面阻挡 (X <= -58.0)
+        new(-63.0f, -7.75f, 6.0f, 2.2f),    // 北货栈尽头水面阻挡 (X <= -57.0)
+        new(-44.5f, 25.5f, 3.0f, 4.0f),     // 江湾钓栈尽头水面阻挡 (Z >= 21.5)
+        new(67.0f, -25.0f, 21.0f, 11.0f),   // 东北宽幅大瀑布崖壁 (X: 46..88, Z: -36..-14)
+        new(64.0f, -59.0f, 24.0f, 23.0f),   // 东北天生桥与崖顶高亭山崖 (X: 40..88, Z: -82..-36)
     ];
 
     public static readonly IReadOnlyList<CircleCollider2D> Circles =
@@ -129,7 +107,7 @@ public static class WorldCollisions
         new(19.5f, -43.5f, 0.90f),  // 城内粉桃⑥
 
         // Plaza wishing tree & Bamboo pavilion
-        new(15.2f, -13.8f, 1.15f),  // 城门古树
+        new(14.0f, -14.2f, 1.15f),  // 城门古树
         new(60.0f, 48.0f, 2.05f),   // 东南竹林凉亭 (十里长亭)
 
         // Residents (11 ancient villagers placed across City, Plaza, Harbor, Farmland & South Hamlet)
@@ -140,7 +118,7 @@ public static class WorldCollisions
         new(22.0f, -26.5f, 0.42f),  // 苏白术
         new(8.6f, -52.0f, 0.42f),   // 杜三娘
         new(-15.5f, 49.0f, 0.42f),  // 林阿婆
-        new(14.2f, -12.5f, 0.42f),  // 白先生
+        new(13.2f, -13.5f, 0.42f),  // 白先生
         new(-29.5f, -3.5f, 0.42f),  // 陆驿丞
         new(-49.5f, -1.0f, 0.42f),  // 沈船老大
         new(-44.5f, 14.2f, 0.42f),  // 顾青舟
@@ -189,7 +167,7 @@ public static class WorldCollisions
 
         // Farmland, Mill & Bamboo Pavilion
         new(15.5f, 20.5f, 2.9f, 2.2f, 4.6f),     // 田心农家院
-        new(45.5f, 16.0f, 2.8f, 2.3f, 4.8f),     // 溪畔水车磨坊
+        new(39.2f, 16.0f, 2.8f, 2.3f, 4.8f),     // 溪畔水车磨坊
         new(60.0f, 48.0f, 2.4f, 2.4f, 5.2f),     // 东南竹林凉亭
     ];
 
@@ -357,6 +335,24 @@ public static class WorldCollisions
                     else
                     {
                         z += minDist;
+                    }
+                }
+            }
+            // Smooth SDF shoreline water collision (open on all 4 bridges and 3 wooden piers!)
+            if (zone == ZoneId.Sanctuary && !WorldTerrain.IsOnBridge(x, z) && !WorldTerrain.IsOnPier(x, z))
+            {
+                var waterDist = WorldTerrain.SignedWaterDistance(x, z);
+                if (waterDist < radius)
+                {
+                    const float eps = 0.25f;
+                    var gx = WorldTerrain.SignedWaterDistance(x + eps, z) - WorldTerrain.SignedWaterDistance(x - eps, z);
+                    var gz = WorldTerrain.SignedWaterDistance(x, z + eps) - WorldTerrain.SignedWaterDistance(x, z - eps);
+                    var gLen = MathF.Sqrt(gx * gx + gz * gz);
+                    var push = radius - waterDist + 0.02f;
+                    if (gLen > 1e-4f)
+                    {
+                        x += (gx / gLen) * push;
+                        z += (gz / gLen) * push;
                     }
                 }
             }

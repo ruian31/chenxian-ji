@@ -171,8 +171,8 @@ public sealed class WorldSimulation
 
     public WorldSimulation()
     {
-        // Sanctuary bots (South Gate Plaza patrol disciple & City central axis practice golem)
-        SpawnBot("巡山弟子·沈渡", realmRank: 1, x: 5.5f, z: -11.0f, isDummy: false);
+        // Sanctuary bots (Walled City patrol disciple & City central axis practice golem)
+        SpawnBot("巡山弟子·沈渡", realmRank: 1, x: 2.5f, z: -31.0f, isDummy: false);
         SpawnBot("演武石傀", realmRank: 2, x: 0f, z: -45.5f, isDummy: true);
 
         // Spawn all 17 wild spirit beasts in 幽翠灵林
@@ -260,7 +260,7 @@ public sealed class WorldSimulation
             Spirit = mortal.MaxSpirit,
             MaxSpirit = mortal.MaxSpirit,
             X = offsetX,
-            Z = -10.5f,
+            Z = -12.8f,
             FacingX = 0f,
             FacingZ = -1f,
         };
@@ -531,8 +531,8 @@ public sealed class WorldSimulation
     private void UpdateSanctuaryPatrolBot(ActorState actor, float dt)
     {
         actor.PatrolAngle += dt * 0.45f;
-        var targetX = 5.4f + MathF.Cos(actor.PatrolAngle) * 2.1f;
-        var targetZ = -4.2f + MathF.Sin(actor.PatrolAngle) * 2.1f;
+        var targetX = actor.HomeX + MathF.Cos(actor.PatrolAngle) * 2.4f;
+        var targetZ = actor.HomeZ + MathF.Sin(actor.PatrolAngle) * 2.4f;
         var dx = targetX - actor.X;
         var dz = targetZ - actor.Z;
         var len = MathF.Sqrt(dx * dx + dz * dz);
@@ -944,7 +944,7 @@ public sealed class WorldSimulation
             else
             {
                 player.X = 0f;
-                player.Z = -10.5f;
+                player.Z = -12.8f;
             }
             Emit(player, ActionKind.Interact, ElementType.Frost, player.X, player.Z, "护体灵符 · 撤回阵口", colorHex: "#ffe69c");
             SetNotice($"⚠ {player.Name} 遭 {attackerName}「{skillName}」重创，护体灵符自动触发，已撤回阵口调息！");

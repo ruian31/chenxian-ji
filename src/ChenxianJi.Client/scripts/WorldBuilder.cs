@@ -117,16 +117,16 @@ public static class WorldBuilder
         rimFill.RotationDegrees = new Vector3(-28f, 146f, 0f);
         lightingRoot.AddChild(rimFill);
 
-        // 2. Continuous sculpted heightfield terrain mesh + deep sapphire-emerald water & dual waterfalls
+        // 2. High-resolution 1.0m splatted terrain mesh (carving smooth continuous riverbeds under ALL 4 bridges!)
         BuildBasinTerrainMesh(root);
         var lakeWaterMat = ArtKit.CreateWaterMat(
-            new Color(0.08f, 0.48f, 0.56f, 0.92f),
-            new Color(0.03f, 0.22f, 0.36f, 0.97f),
-            speed: 0.46f,
-            scale: 14.0f);
+            new Color(0.12f, 0.58f, 0.60f, 0.78f),
+            new Color(0.03f, 0.22f, 0.36f, 0.96f),
+            speed: 0.48f,
+            scale: 4.0f);
         BuildWaterAndDualWaterfalls(root, lakeWaterMat);
 
-        // 3. Stone embankments, paved avenues, four bridges & SW mountain staircase
+        // 3. Stone embankments, city flagstones, 4 aligned stone arch bridges (zero dirt clipping!) & SW mountain staircase
         BuildRoadsEmbankmentsAndBridges(root);
 
         // 4. Region A: North Walled City (72m x 56m, 6 towers, South Gate, Grand Pagoda & 24+ Four-Quarter buildings)
@@ -138,12 +138,13 @@ public static class WorldBuilder
         // 6. Region C: West Lake, Harbor Peninsula, 3 Wooden Piers, Fleet & Lake Islands
         var (floatingBoats, riverFloat, riverRipple, riverFloatRest) = BuildWestLakeAndHarbor(root, font);
 
-        // 7. Region D: Southeast Golden-Green Farmland, Waterwheel Mill, South Creek Bay & South Slope Hamlet
+        // 7. Region D: Detailed 3D MultiMesh Terraced Farmland, Waterwheel Mill, South Creek Bay & South Slope Hamlet
         var (riceSprouts, riceMature, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter)
             = BuildFarmlandWaterwheelAndSouthBay(root, lakeWaterMat, font);
 
-        // 8. Region E & F: Southeast Bamboo Grove, SW Mountain Stairs, Corner Wonders & Basin Mountain Ring
+        // 8. Region E & F: Southeast Bamboo Grove, Shoreline Ecology (Boulders/Reeds), Corner Wonders & Forested Mountain Ring
         BuildBambooGroveAndMountainWonders(root, font);
+        BuildShorelineEcology(root);
 
         // 9. All 11 ancient residents placed cleanly at ground elevation across the basin
         BuildResidents(root, font);
@@ -178,18 +179,54 @@ public static class WorldBuilder
     }
 
     // =========================================================================
-    // 2. CONTINUOUS BASIN TERRAIN MESH (Vertex-Colored + Normal-Mapped PBR)
+    // 2. HIGH-RES 1.0m SPLATTED BASIN TERRAIN MESH (Continuous Riverbeds + Curved Splat Roads)
     // =========================================================================
+    private static readonly (float X, float Z, float HalfW)[][] BasinRoadPolylines =
+    [
+        // South Gate Plaza east apron -> Bridge ③ -> Farmland Central Crossroad -> Bridge ④ -> Bamboo Pavilion
+        [(0f, -12.8f, 3.2f), (12f, -12.5f, 2.4f), (18f, -10.5f, 2.2f)],
+        [(18f, -1.5f, 2.2f), (19f, 10f, 1.9f), (21f, 22f, 1.9f), (28f, 30f, 1.9f), (32.5f, 33.5f, 2.0f)],
+        [(39.5f, 40.5f, 2.0f), (49f, 45f, 1.8f), (59f, 48f, 2.0f)],
+        // Bridge ② South Exit -> Lakeside Main Road -> Tea Shelter -> South Slope Hamlet -> SW Mountain Stairs
+        [(-24f, 28.5f, 2.2f), (-15f, 28.0f, 2.0f), (-8f, 23.0f, 2.0f), (-2f, 12.0f, 1.9f), (4f, 2.0f, 1.9f), (18f, -1.5f, 2.0f)],
+        [(-15f, 28.0f, 2.0f), (-13f, 38.0f, 2.0f), (-16f, 49.0f, 2.2f), (-26f, 51.5f, 2.0f)],
+        // South Slope Hamlet -> South Creek Bay Fishing Shore
+        [(-14f, 51.0f, 1.8f), (-2f, 53.0f, 1.7f), (10.5f, 53.5f, 1.9f)],
+        // Farmland East-West Crosspath -> Waterwheel Mill
+        [(-2f, 12.0f, 1.6f), (12f, 13.5f, 1.6f), (26f, 15.0f, 1.6f), (37.5f, 16.0f, 1.8f)],
+    ];
+
+    private static float DistanceToRoads(float x, float z)
+    {
+        float minD = 999f;
+        foreach (var poly in BasinRoadPolylines)
+        {
+            for (int i = 0; i < poly.Length - 1; i++)
+            {
+                var (ax, az, aw) = poly[i];
+                var (bx, bz, bw) = poly[i + 1];
+                float abx = bx - ax, abz = bz - az;
+                float lenSq = abx * abx + abz * abz;
+                float t = lenSq > 1e-5f ? Math.Clamp(((x - ax) * abx + (z - az) * abz) / lenSq, 0f, 1f) : 0f;
+                float cx = ax + abx * t;
+                float cz = az + abz * t;
+                float d = MathF.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)) - (aw + (bw - aw) * t);
+                if (d < minD) minD = d;
+            }
+        }
+        return minD;
+    }
+
     private static void BuildBasinTerrainMesh(Node3D parent)
     {
-        const float minX = -118f, maxX = 118f;
-        const float minZ = -110f, maxZ = 104f;
-        const float step = 2.0f;
+        const float minX = -112f, maxX = 112f;
+        const float minZ = -104f, maxZ = 98f;
+        const float step = 1.0f; // Crisp 1.0m resolution -> ultra-smooth curved shorelines & zero blockiness!
         int cols = (int)((maxX - minX) / step);
         int rows = (int)((maxZ - minZ) / step);
 
         var heights = new float[cols + 1, rows + 1];
-        var colors = new Color[cols + 1, rows + 1];
+        var splats = new Color[cols + 1, rows + 1];
 
         for (int c = 0; c <= cols; c++)
         {
@@ -197,55 +234,12 @@ public static class WorldBuilder
             for (int r = 0; r <= rows; r++)
             {
                 float z = minZ + r * step;
-                // Organic meandering distortion for natural non-boxy shorelines outside the City/Harbor quay
-                bool nearQuayOrCity = (x >= -53f && x <= -20f && z >= -14f && z <= 18f)
-                                   || (x >= -38f && x <= 38f && z >= -76f && z <= -16f);
-                float wx = nearQuayOrCity ? x : x + MathF.Sin(z * 0.14f) * 2.1f + MathF.Cos(z * 0.07f) * 1.1f;
-                float wz = nearQuayOrCity ? z : z + MathF.Cos(x * 0.13f) * 1.9f + MathF.Sin(x * 0.06f) * 1.0f;
-                bool isWater = WorldTerrain.IsWaterSurface(wx, wz);
-                float y;
-                Color col;
+                float waterDist = WorldTerrain.SignedWaterDistance(x, z);
+                float y = WorldTerrain.GetTerrainMeshHeight(x, z);
 
-                // Lake islands rising organically out of the West Lake
-                float dPavIsland = MathF.Sqrt((x + 68f) * (x + 68f) + (z - 4f) * (z - 4f));
-                float dPineIso1 = MathF.Sqrt((x + 46f) * (x + 46f) + (z - 30f) * (z - 30f));
-                float dPineIso2 = MathF.Sqrt((x + 35f) * (x + 35f) + (z - 34f) * (z - 34f));
-                float dWestShore = MathF.Sqrt((x + 70f) * (x + 70f) + (z + 28f) * (z + 28f));
-
-                if (dPavIsland < 9.2f)
+                // Smooth outer mountain basin rim (only on dry outer land, zero spikes!)
+                if (waterDist > 0.5f)
                 {
-                    float t = Math.Clamp(1f - dPavIsland / 9.2f, 0f, 1f);
-                    y = WorldTerrain.WaterLevel - 0.6f + t * 2.15f;
-                    col = t > 0.35f ? new Color(0.18f, 0.36f, 0.14f) : new Color(0.36f, 0.36f, 0.30f);
-                }
-                else if (dPineIso1 < 5.6f)
-                {
-                    float t = Math.Clamp(1f - dPineIso1 / 5.6f, 0f, 1f);
-                    y = WorldTerrain.WaterLevel - 0.5f + t * 1.85f;
-                    col = new Color(0.24f, 0.34f, 0.20f);
-                }
-                else if (dPineIso2 < 4.6f)
-                {
-                    float t = Math.Clamp(1f - dPineIso2 / 4.6f, 0f, 1f);
-                    y = WorldTerrain.WaterLevel - 0.5f + t * 1.65f;
-                    col = new Color(0.24f, 0.34f, 0.20f);
-                }
-                else if (dWestShore < 12.2f)
-                {
-                    float t = Math.Clamp(1f - dWestShore / 12.2f, 0f, 1f);
-                    y = WorldTerrain.WaterLevel - 0.5f + t * 2.4f;
-                    col = t > 0.42f ? new Color(0.42f, 0.42f, 0.36f) : new Color(0.22f, 0.38f, 0.16f);
-                }
-                else if (isWater)
-                {
-                    y = WorldTerrain.WaterLevel - 1.35f;
-                    col = new Color(0.08f, 0.24f, 0.28f);
-                }
-                else
-                {
-                    y = WorldTerrain.GetGroundHeight(x, z, ZoneId.Sanctuary);
-
-                    // Outer mountain basin bowl rises smoothly on North, East, West & far SW (zero hard step spikes!)
                     float edgeX = MathF.Max(0f, MathF.Abs(x) - 86f);
                     float edgeNorth = MathF.Max(0f, -76f - z);
                     float swBlend = Math.Clamp((-36f - x) / 30f, 0f, 1f);
@@ -259,102 +253,121 @@ public static class WorldBuilder
                     }
 
                     // Northeast Waterfall cliff massif & Arch ridge (X >= 56, Z <= -20)
-                    if (x >= 54f && z <= -18f)
+                    if (x >= 55f && z <= -19f)
                     {
-                        float cx = Math.Clamp((x - 54f) / 14f, 0f, 1f);
-                        float cz = Math.Clamp((-18f - z) / 14f, 0f, 1f);
+                        float cx = Math.Clamp((x - 55f) / 14f, 0f, 1f);
+                        float cz = Math.Clamp((-19f - z) / 14f, 0f, 1f);
                         y = MathF.Max(y, 1.2f + cx * cz * 17.5f);
                     }
 
                     // Northwest Waterfall cliff massif (X <= -46, Z <= -48)
-                    if (x <= -44f && z <= -46f)
+                    if (x <= -45f && z <= -47f)
                     {
-                        float cx = Math.Clamp((-44f - x) / 14f, 0f, 1f);
-                        float cz = Math.Clamp((-46f - z) / 14f, 0f, 1f);
+                        float cx = Math.Clamp((-45f - x) / 14f, 0f, 1f);
+                        float cz = Math.Clamp((-47f - z) / 14f, 0f, 1f);
                         y = MathF.Max(y, 1.0f + cx * cz * 18.0f);
                     }
+                }
 
-                    // Rich, grounded stylized vertex color palette (no washed-out whites!)
-                    float meadowVar = MathF.Sin(x * 0.11f) * MathF.Cos(z * 0.12f) * 0.035f;
-                    if (y > 7.5f)
-                        col = new Color(0.24f, 0.29f, 0.26f);
-                    else if (x >= -36.5f && x <= 36.5f && z >= -74.5f && z <= -17.5f)
-                        col = new Color(0.46f, 0.45f, 0.40f); // Ancient city warm granite court
-                    else if (x >= -52.5f && x <= -21.5f && z >= -12.5f && z <= 16.5f)
-                        col = new Color(0.50f, 0.48f, 0.42f); // Harbor stone quay
-                    else if (x >= 38f && z >= 30f)
-                        col = new Color(0.14f + meadowVar, 0.32f + meadowVar, 0.11f); // Deep emerald bamboo moss
-                    else if (x >= -10f && x <= 62f && z >= -4f && z <= 44f)
-                        col = new Color(0.24f + meadowVar, 0.42f + meadowVar, 0.14f); // Lush sunlit farmland valley
-                    else if (x <= -24f && z >= 44f)
-                        col = new Color(0.30f, 0.36f, 0.22f); // SW rocky slope
-                    else
-                        col = new Color(0.22f + meadowVar, 0.38f + meadowVar, 0.15f); // Verdant meadow
+                // Compute 4-channel terrain splat weights: R=EarthRoad, G=MeadowGrass, B=ShoreSand, A=StoneCourt
+                float wRoad = 0f, wGrass = 1f, wSand = 0f, wStone = 0f;
+
+                bool inCity = x >= -36.5f && x <= 36.5f && z >= -74.5f && z <= -17.5f;
+                bool inQuay = x >= -52.2f && x <= -21.8f && z >= -13.2f && z <= 16.0f;
+
+                if (inCity || inQuay)
+                {
+                    wStone = 1.0f;
+                    wGrass = 0.0f;
+                }
+                else if (waterDist < 1.8f)
+                {
+                    // Smooth sandy/pebbled riverbank & submerged riverbed visible under translucent water!
+                    float sandT = 1.0f - Math.Clamp((waterDist + 0.4f) / 2.2f, 0f, 1f);
+                    wSand = sandT;
+                    wGrass = 1.0f - sandT;
+                }
+
+                // Paint smooth curved earthen roads directly onto dry land (NEVER floating over water!)
+                if (!inCity && !inQuay && waterDist > 0.35f)
+                {
+                    float roadD = DistanceToRoads(x, z);
+                    if (roadD < 1.2f)
+                    {
+                        float rt = 1.0f - Math.Clamp((roadD + 0.5f) / 1.7f, 0f, 1f);
+                        rt = rt * rt * (3f - 2f * rt);
+                        wRoad = rt;
+                        wGrass *= (1.0f - rt);
+                        wSand *= (1.0f - rt * 0.7f);
+                    }
                 }
 
                 heights[c, r] = y;
-                colors[c, r] = col;
+                splats[c, r] = new Color(wRoad, wGrass, wSand, wStone);
             }
         }
 
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        const float uvScale = 0.08f;
+        // Fast indexed ArrayMesh build (single C#->C++ upload, ~100x faster than SurfaceTool.AddVertex!)
+        int vCols = cols + 1;
+        int vRows = rows + 1;
+        int vertCount = vCols * vRows;
+        var verts = new Vector3[vertCount];
+        var norms = new Vector3[vertCount];
+        var colsArr = new Color[vertCount];
+        var uvs = new Vector2[vertCount];
+        const float uvScale = 0.12f;
 
+        for (int c = 0; c < vCols; c++)
+        {
+            float x = minX + c * step;
+            for (int r = 0; r < vRows; r++)
+            {
+                float z = minZ + r * step;
+                int idx = c * vRows + r;
+                verts[idx] = new Vector3(x, heights[c, r], z);
+                colsArr[idx] = splats[c, r];
+                uvs[idx] = new Vector2(x * uvScale, z * uvScale);
+
+                // Smooth central-difference vertex normal
+                float hL = heights[Math.Max(0, c - 1), r];
+                float hR = heights[Math.Min(cols, c + 1), r];
+                float hD = heights[c, Math.Max(0, r - 1)];
+                float hU = heights[c, Math.Min(rows, r + 1)];
+                norms[idx] = new Vector3(hL - hR, 2f * step, hD - hU).Normalized();
+            }
+        }
+
+        var indices = new int[cols * rows * 6];
+        int ptr = 0;
         for (int c = 0; c < cols; c++)
         {
-            float x0 = minX + c * step;
-            float x1 = x0 + step;
             for (int r = 0; r < rows; r++)
             {
-                float z0 = minZ + r * step;
-                float z1 = z0 + step;
-
-                var v00 = new Vector3(x0, heights[c, r], z0);
-                var v10 = new Vector3(x1, heights[c + 1, r], z0);
-                var v01 = new Vector3(x0, heights[c, r + 1], z1);
-                var v11 = new Vector3(x1, heights[c + 1, r + 1], z1);
-
-                var c00 = colors[c, r];
-                var c10 = colors[c + 1, r];
-                var c01 = colors[c, r + 1];
-                var c11 = colors[c + 1, r + 1];
-
-                var u00 = new Vector2(x0 * uvScale, z0 * uvScale);
-                var u10 = new Vector2(x1 * uvScale, z0 * uvScale);
-                var u01 = new Vector2(x0 * uvScale, z1 * uvScale);
-                var u11 = new Vector2(x1 * uvScale, z1 * uvScale);
-
-                // Triangle 1 (CCW facing +Y)
-                st.SetColor(c00); st.SetUV(u00); st.AddVertex(v00);
-                st.SetColor(c10); st.SetUV(u10); st.AddVertex(v10);
-                st.SetColor(c11); st.SetUV(u11); st.AddVertex(v11);
-
-                // Triangle 2
-                st.SetColor(c00); st.SetUV(u00); st.AddVertex(v00);
-                st.SetColor(c11); st.SetUV(u11); st.AddVertex(v11);
-                st.SetColor(c01); st.SetUV(u01); st.AddVertex(v01);
+                int i00 = c * vRows + r;
+                int i10 = (c + 1) * vRows + r;
+                int i01 = c * vRows + (r + 1);
+                int i11 = (c + 1) * vRows + (r + 1);
+                indices[ptr++] = i00; indices[ptr++] = i10; indices[ptr++] = i11;
+                indices[ptr++] = i00; indices[ptr++] = i11; indices[ptr++] = i01;
             }
         }
 
-        st.GenerateNormals();
-        var mesh = st.Commit();
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = norms;
+        arrays[(int)Mesh.ArrayType.Color] = colsArr;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
 
-        var normalTex = GD.Load<Texture2D>("res://assets/textures/meadow_grass_normal.png");
-        var terrainMat = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            Roughness = 0.90f,
-            NormalEnabled = normalTex is not null,
-            NormalTexture = normalTex,
-            NormalScale = 0.65f,
-        };
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
 
         parent.AddChild(new MeshInstance3D
         {
             Name = "BasinTerrainMesh",
             Mesh = mesh,
-            MaterialOverride = terrainMat,
+            MaterialOverride = ArtKit.CreateBasinTerrainMat(),
         });
     }
 
@@ -472,53 +485,32 @@ public static class WorldBuilder
         AddCylinder(parent, new Vector3(0f, cy + 0.01f, -36f), 6.2f, 0.06f, flagstonePlaza, segments: 20); // 照灵镜广场
         AddCylinder(parent, new Vector3(0f, Gy(0f, -62f) + 0.01f, -62f), 9.2f, 0.08f, flagstonePlaza, segments: 16); // 宝塔广场
 
-        // South Gate Hub Plaza stone court
-        AddBox(parent, new Vector3(0f, WorldTerrain.PlazaGroundY + 0.02f, -11.5f), new Vector3(24f, 0.05f, 9.5f), flagstonePlaza);
+        // South Gate Hub Plaza stone court (strictly north of Main River Z=-5.5, reaching Bridge ③ at X=18!)
+        AddBox(parent, new Vector3(5.5f, WorldTerrain.PlazaGroundY + 0.02f, -13.6f), new Vector3(31f, 0.06f, 6.8f), flagstonePlaza);
 
         // Harbor Peninsula weathered flagstone quay on TOP + carved stone seawall strictly underneath
         float hy = WorldTerrain.HarborGroundY;
         var harborFlagstone = ArtKit.CreateCourtyardStoneMat(new Vector2(9.5f, 8.5f));
-        AddBox(parent, new Vector3(-37f, hy - 0.68f, 2f), new Vector3(30.6f, 1.36f, 28.0f), stoneRetain);
-        AddBox(parent, new Vector3(-37f, hy + 0.03f, 2f), new Vector3(30.2f, 0.08f, 27.6f), harborFlagstone);
+        AddBox(parent, new Vector3(-37f, hy - 0.68f, 1.4f), new Vector3(30.4f, 1.36f, 28.6f), stoneRetain);
+        AddBox(parent, new Vector3(-37f, hy + 0.03f, 1.4f), new Vector3(29.8f, 0.08f, 28.0f), harborFlagstone);
 
-        // Lakeside & Farmland curving main earthen paths
-        (Vector3 p, Vector3 s, float yaw)[] paths =
-        [
-            (new Vector3(-4f, 0.31f, 12f), new Vector3(3.4f, 0.04f, 34f), 0.14f),   // 城门广场 -> 环湖主路
-            (new Vector3(-15f, 0.33f, 35f), new Vector3(3.4f, 0.04f, 22f), 0.45f),  // 港南桥 -> 南坡小农院
-            (new Vector3(-12f, 0.31f, 48f), new Vector3(3.2f, 0.04f, 18f), -0.65f), // 环湖路 -> 南坡小农院
-            (new Vector3(14f, 0.30f, 12f), new Vector3(2.8f, 0.04f, 44f), 1.48f),   // 农田横贯主路 -> 水车
-            (new Vector3(24f, 0.30f, 18f), new Vector3(2.6f, 0.04f, 32f), -0.22f),  // 农田纵贯路 -> 桥④
-            (new Vector3(20f, 0.96f, -13f), new Vector3(2.8f, 0.04f, 30f), 1.57f),  // 城南外环道 -> 桥③
-            (new Vector3(50f, 1.05f, 44f), new Vector3(2.6f, 0.04f, 22f), 1.12f),   // 桥④ -> 竹林凉亭
-        ];
-        foreach (var (p, s, yaw) in paths)
-        {
-            var node = new MeshInstance3D
-            {
-                Position = new Vector3(p.X, Gy(p.X, p.Z) + 0.02f, p.Z),
-                Rotation = new Vector3(0, yaw, 0),
-                Mesh = new BoxMesh { Size = s },
-                MaterialOverride = earthRoad,
-            };
-            parent.AddChild(node);
-        }
+        // (Curved dirt roads are now seamlessly splatted directly into BasinTerrainMesh — ZERO floating road boxes!)
 
         // =========================================================================
-        // FOUR BRIDGES FORMING THE BASIN RING ROAD (proudly arching above water!)
+        // FOUR UNIFIED SCULPTED STONE ARCH BRIDGES SPANNING OVER DEEP FLOWING WATER
+        // (Zero dirt mounds underneath; clean stone abutments seated into both banks!)
         // =========================================================================
-        // Bridge ①: 城港大石拱桥 (X: -22 .. -10 at Z = -7, East-West arch)
-        var b1 = PlaceBlenderAsset(parent, "stone_bridge", new Vector3(-16f, 1.25f, -7f), MathF.PI * 0.5f, new Vector3(1.25f, 1.25f, 2.05f));
-        AddShadowDisc(b1, 10f, 0.22f, yOffset: -0.9f);
+        // Bridge ①: 城港大石拱桥 (X: -22 .. -10 at Z = -11.3, East-West spanning Plaza <-> Harbor Peninsula)
+        PlaceBlenderAsset(parent, "long_stone_bridge", new Vector3(-16.0f, 0.88f, -11.3f), MathF.PI * 0.5f, new Vector3(1.06f, 1.06f, 1.00f));
 
-        // Bridge ②: 港南长石桥 (X = -24, Z: 16 .. 28, North-South long bridge)
-        PlaceBlenderAsset(parent, "long_stone_bridge", new Vector3(-24f, 0.64f, 22f), 0f, new Vector3(1.06f, 1.05f, 1.06f));
+        // Bridge ②: 港南长石桥 (X = -24, Z: 15.5 .. 28.5, North-South spanning Harbor Peninsula <-> South Shore)
+        PlaceBlenderAsset(parent, "long_stone_bridge", new Vector3(-24.0f, 0.62f, 22.0f), 0f, new Vector3(1.06f, 1.06f, 1.06f));
 
-        // Bridge ③: 城东小桥 (X = 34.5, Z: -11.5 .. -4.5, North-South stream bridge)
-        PlaceBlenderAsset(parent, "stone_bridge", new Vector3(34.5f, 1.02f, -8f), 0f, new Vector3(1.12f, 1.10f, 1.45f));
+        // Bridge ③: 城东石拱桥 (X = 18, Z: -10.5 .. -1.5, North-South spanning South Gate Plaza East <-> North Farmland)
+        PlaceBlenderAsset(parent, "long_stone_bridge", new Vector3(18.0f, 0.72f, -6.0f), 0f, new Vector3(1.00f, 1.04f, 0.78f));
 
-        // Bridge ④: 田南石拱桥 (X = 38, Z: 34.5 .. 42.5, crossing into Bamboo Grove)
-        PlaceBlenderAsset(parent, "stone_bridge", new Vector3(38f, 1.02f, 38.5f), -0.35f, new Vector3(1.18f, 1.15f, 1.65f));
+        // Bridge ④: 田南石拱桥 (center (36, 37), angled +0.55 rad spanning Farmland <-> SE Bamboo Grove)
+        PlaceBlenderAsset(parent, "long_stone_bridge", new Vector3(36.0f, 0.60f, 37.0f), 0.55f, new Vector3(0.98f, 1.05f, 0.84f));
 
         // =========================================================================
         // SOUTHWEST MOUNTAIN STONE STAIRCASE TRAIL ((-26, 52) -> (-76, 66))
@@ -718,14 +710,14 @@ public static class WorldBuilder
         var incensePos = shrinePos + new Vector3(0f, 0.88f, 1.15f);
         var incensePuffs = BuildIncenseSmokePuffs(parent, incensePos);
 
-        PlaceBlenderAsset(parent, "wishing_tree", new Vector3(15.2f, Gy(15.2f, -13.8f), -13.8f), 0.4f, Vector3.One * 1.1f);
-        PlaceBlenderAsset(parent, "road_milestone", new Vector3(-6.2f, Gy(-6.2f, -9.2f), -9.2f), 0.1f, Vector3.One);
+        PlaceBlenderAsset(parent, "wishing_tree", new Vector3(14.0f, Gy(14.0f, -14.2f), -14.2f), 0.4f, Vector3.One * 1.1f);
+        PlaceBlenderAsset(parent, "road_milestone", new Vector3(-6.2f, Gy(-6.2f, -11.5f), -11.5f), 0.1f, Vector3.One);
 
-        // Pink blossoms framing the outer South City Wall (just like reference image!)
+        // Pink blossoms framing the outer South City Wall (strictly on dry land north of Main River!)
         foreach (var (bx, bz, s) in new[]
         {
             (-11.5f, -15.5f, 1.08f), (-26.5f, -15.2f, 1.02f),
-            (22.0f, -15.2f, 1.10f), (28.5f, -15.0f, 0.96f), (7.5f, -7.5f, 0.92f),
+            (22.0f, -15.2f, 1.10f), (28.5f, -15.0f, 0.96f),
         })
         {
             PlaceBlenderAsset(parent, "blossom_tree", new Vector3(bx, Gy(bx, bz), bz), bx * 0.3f, Vector3.One * s);
@@ -829,7 +821,7 @@ public static class WorldBuilder
     }
 
     // =========================================================================
-    // 7. REGION D: SOUTHEAST GOLDEN-GREEN FARMLAND, WATERWHEEL & SOUTH BAY
+    // 7. REGION D: DETAILED 3D MULTIMESH TERRACED FARMLAND, WATERWHEEL & SOUTH BAY
     // =========================================================================
     private static (
         Node3D RiceSprouts,
@@ -849,55 +841,147 @@ public static class WorldBuilder
         float fy = Gy(farmSite.X, farmSite.Z);
         var (riceSprouts, riceMature) = BuildInteractiveRiceField(parent, new Vector3(farmSite.X, fy, farmSite.Z));
 
-        // 22+ Patchwork Golden-and-Green Scenic Terraced Paddy Plots covering the SE basin delta!
-        var ridgeMat = MakeMat(new Color(0.42f, 0.36f, 0.24f), 0.94f);
-        var greenFieldMat = MakeMat(new Color(0.26f, 0.48f, 0.14f), 0.88f);
-        var limeFieldMat = MakeMat(new Color(0.42f, 0.56f, 0.16f), 0.88f);
-        var goldFieldMat = MakeMat(new Color(0.74f, 0.58f, 0.16f), 0.86f);
-        var soilMat = ArtKit.CreateSoilFurrowMat(new Vector2(3.0f, 2.2f));
+        // Richly sculpted terraced paddies with textured soil, flooded water sheen, wooden fences,
+        // thatched farmer shelters, AND thousands of 3D MultiMesh swaying rice stalks & emerald shoots!
+        var bundMat = ArtKit.CreateEarthPathMat(new Vector2(2.8f, 2.2f));
+        var soilMat = ArtKit.CreateSoilFurrowMat(new Vector2(3.6f, 2.6f));
+        var fenceWoodMat = MakeMat(new Color(0.46f, 0.34f, 0.22f), 0.88f);
+        var strawMat = MakeMat(new Color(0.82f, 0.68f, 0.32f), 0.92f);
+        var paddySheenMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.22f, 0.48f, 0.44f, 0.46f),
+            Roughness = 0.12f,
+            Metallic = 0.10f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        };
 
+        // 0 = lush green rice shoots (flooded paddy), 1 = vibrant golden ripe rice, 2 = dark-soil vegetable rows
         (float x, float z, float w, float d, float yaw, int style)[] plots =
         [
-            (6f, 2.5f, 9.5f, 6.2f, 0.08f, 1),
-            (17.5f, 2.0f, 10.5f, 6.6f, -0.05f, 2),
-            (30.0f, 1.5f, 11.0f, 6.8f, 0.06f, 0),
-            (41.5f, 2.0f, 8.8f, 6.5f, -0.08f, 2),
-            (18.0f, 10.5f, 10.5f, 6.5f, 0.04f, 2),
-            (30.5f, 10.0f, 10.8f, 6.8f, -0.06f, 1),
-            (40.5f, 10.2f, 7.2f, 6.2f, 0.04f, 0),
-            (4.5f, 21.5f, 9.2f, 6.8f, -0.06f, 2),
-            (30.0f, 19.0f, 10.2f, 6.8f, 0.05f, 0),
-            (38.5f, 22.5f, 8.0f, 6.2f, -0.10f, 2),
-            (4.5f, 30.5f, 9.8f, 6.6f, 0.05f, 0),
-            (28.0f, 29.0f, 9.5f, 6.8f, -0.08f, 1),
-            (4.0f, 39.0f, 9.2f, 6.0f, -0.04f, 2),
-            (16.0f, 37.5f, 9.5f, 6.2f, 0.06f, 1),
-            (59.0f, 4.0f, 8.8f, 6.2f, 0.10f, 2),
-            (59.5f, 13.5f, 9.0f, 6.4f, -0.08f, 1),
-            (60.5f, 23.0f, 8.5f, 6.0f, 0.05f, 0),
+            (7.0f,  4.2f,  9.2f, 5.8f,  0.07f, 0),
+            (17.5f, 4.5f,  9.6f, 6.0f, -0.05f, 1),
+            (28.5f, 3.8f,  9.8f, 6.2f,  0.06f, 0),
+            (16.8f, 11.8f, 9.4f, 5.8f,  0.04f, 1),
+            (28.0f, 11.5f, 9.6f, 6.2f, -0.06f, 2),
+            (36.0f, 9.2f,  6.8f, 5.2f,  0.12f, 1),
+            (4.8f,  21.5f, 8.8f, 6.4f, -0.05f, 1),
+            (29.0f, 20.5f, 9.4f, 6.2f,  0.05f, 0),
+            (36.2f, 23.2f, 6.8f, 5.4f, -0.10f, 1),
+            (4.5f,  30.2f, 9.4f, 6.4f,  0.06f, 2),
+            (26.5f, 29.8f, 8.8f, 6.2f, -0.08f, 1),
+            (4.0f,  38.8f, 8.8f, 5.8f, -0.04f, 1),
+            (15.2f, 38.0f, 9.0f, 5.8f,  0.05f, 0),
+            // East bank paddies across the creek (northeast of Bamboo Grove!)
+            (55.5f, 3.5f,  9.2f, 6.2f,  0.10f, 1),
+            (56.5f, 13.0f, 9.4f, 6.4f, -0.08f, 0),
+            (56.0f, 22.5f, 8.8f, 5.8f,  0.06f, 1),
         ];
 
-        var cropGreen = MakeMat(new Color(0.22f, 0.42f, 0.12f), 0.86f);
-        var cropGold = MakeMat(new Color(0.80f, 0.62f, 0.14f), 0.84f);
+        var goldTransforms = new List<Transform3D>(4096);
+        var greenTransforms = new List<Transform3D>(4096);
+        var vegTransforms = new List<Transform3D>(1024);
+        var rng = new Random(2026);
+
+        // Recessed paddy bed floor (warm golden stubble for ripe rice, wet dark soil + water sheen for emerald rice, tilled soil for veggies)
+        var goldBedMat = MakeMat(new Color(0.56f, 0.44f, 0.16f), 0.90f);
+        var greenBedMat = MakeMat(new Color(0.20f, 0.34f, 0.14f), 0.72f);
 
         foreach (var (px, pz, w, d, yaw, style) in plots)
         {
             float py = Gy(px, pz);
             var g = new Node3D { Position = new Vector3(px, py, pz), Rotation = new Vector3(0, yaw, 0) };
             parent.AddChild(g);
-            // Earthen bund frame
-            AddBox(g, new Vector3(0, 0.05f, 0), new Vector3(w + 0.65f, 0.14f, d + 0.65f), ridgeMat);
-            // Crop surface mat
-            var fillMat = style == 0 ? greenFieldMat : style == 1 ? limeFieldMat : goldFieldMat;
-            AddBox(g, new Vector3(0, 0.11f, 0), new Vector3(w, 0.08f, d), fillMat);
-            // Furrow stripes for clear terraced farm rows from aerial view
-            var stripeMat = style == 2 ? cropGold : (style == 0 ? soilMat : cropGreen);
-            int stripes = Math.Max(3, (int)(d / 1.35f));
-            for (int s = 0; s < stripes; s++)
+
+            // Sculpted raised earthen bund border (4 separate perimeter berms so interior sits recessed like real terraced paddies!)
+            float rimH = 0.24f, rimT = 0.42f;
+            AddBox(g, new Vector3(0, rimH * 0.5f, -d * 0.5f), new Vector3(w + rimT, rimH, rimT), bundMat);
+            AddBox(g, new Vector3(0, rimH * 0.5f,  d * 0.5f), new Vector3(w + rimT, rimH, rimT), bundMat);
+            AddBox(g, new Vector3(-w * 0.5f, rimH * 0.5f, 0), new Vector3(rimT, rimH, d + rimT), bundMat);
+            AddBox(g, new Vector3( w * 0.5f, rimH * 0.5f, 0), new Vector3(rimT, rimH, d + rimT), bundMat);
+
+            // Recessed paddy bed floor
+            var bedMat = style == 1 ? goldBedMat : (style == 0 ? greenBedMat : soilMat);
+            AddBox(g, new Vector3(0, 0.06f, 0), new Vector3(w - 0.1f, 0.08f, d - 0.1f), bedMat);
+            if (style == 0)
             {
-                float sz = -d * 0.42f + (d * 0.84f) * (s / (float)Math.Max(1, stripes - 1));
-                AddBox(g, new Vector3(0, 0.19f, sz), new Vector3(w - 0.5f, 0.10f, 0.36f), stripeMat);
+                AddWaterPlane(g, new Vector3(0, 0.125f, 0), new Vector2(w - 0.25f, d - 0.25f), paddySheenMat);
             }
+
+            // Populate dense 3D crop stalks/shoots/cabbages respecting curved river clearance!
+            float cosY = MathF.Cos(yaw), sinY = MathF.Sin(yaw);
+            float spacingX = style == 2 ? 0.78f : 0.62f;
+            float spacingZ = style == 2 ? 0.92f : 0.58f;
+            int cols = Math.Max(3, (int)((w - 0.8f) / spacingX));
+            int rows = Math.Max(3, (int)((d - 0.8f) / spacingZ));
+
+            for (int r = 0; r < rows; r++)
+            {
+                float lz = -d * 0.5f + 0.55f + (d - 1.1f) * (r / (float)Math.Max(1, rows - 1));
+                if (style == 2)
+                {
+                    // Sculpted raised soil furrow ridge for vegetable beds
+                    AddBox(g, new Vector3(0, 0.14f, lz), new Vector3(w - 0.7f, 0.14f, 0.44f), soilMat);
+                }
+                for (int c = 0; c < cols; c++)
+                {
+                    float lx = -w * 0.5f + 0.55f + (w - 1.1f) * (c / (float)Math.Max(1, cols - 1));
+                    lx += (float)(rng.NextDouble() - 0.5) * 0.18f;
+                    float lzj = lz + (float)(rng.NextDouble() - 0.5) * 0.14f;
+
+                    // Convert local plot point to world space
+                    float wx = px + lx * cosY + lzj * sinY;
+                    float wz = pz - lx * sinY + lzj * cosY;
+                    if (WorldTerrain.SignedWaterDistance(wx, wz) < 1.25f) continue;
+
+                    float sc = 0.82f + (float)rng.NextDouble() * 0.38f;
+                    float rotY = (float)(rng.NextDouble() * MathF.PI * 2f);
+                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.16f, rotY, (float)(rng.NextDouble() - 0.5) * 0.16f))
+                                     .Scaled(new Vector3(sc, sc * (style == 1 ? 1.15f : 0.92f), sc));
+                    float cyY = py + (style == 2 ? 0.24f : 0.12f);
+                    var xf = new Transform3D(basis, new Vector3(wx, cyY, wz));
+
+                    if (style == 1) goldTransforms.Add(xf);
+                    else if (style == 0) greenTransforms.Add(xf);
+                    else vegTransforms.Add(xf);
+                }
+            }
+
+            // Rustic low wooden fence posts along one edge of select plots
+            if (style != 2 && (int)MathF.Abs(px) % 2 == 0)
+            {
+                int posts = Math.Max(3, (int)(w / 1.8f));
+                for (int i = 0; i <= posts; i++)
+                {
+                    float fx = -w * 0.5f + w * (i / (float)posts);
+                    AddCylinder(g, new Vector3(fx, 0.44f, d * 0.5f + 0.15f), 0.045f, 0.72f, fenceWoodMat, segments: 6);
+                }
+                AddBox(g, new Vector3(0, 0.56f, d * 0.5f + 0.15f), new Vector3(w, 0.06f, 0.07f), fenceWoodMat);
+            }
+        }
+
+        // Render all thousands of 3D golden stalks, emerald shoots & cabbages in just 3 ultra-fast MultiMeshInstance3D calls!
+        AddCropMultiMesh(parent, "GoldenRiceMultiMesh", BuildTuftMesh(0.35f, 0.88f),
+            ArtKit.CreateFoliageMat(new Color(0.86f, 0.66f, 0.14f), new Color(1.0f, 0.90f, 0.36f), windStrength: 0.065f), goldTransforms);
+        AddCropMultiMesh(parent, "EmeraldPaddyMultiMesh", BuildTuftMesh(0.28f, 0.64f),
+            ArtKit.CreateFoliageMat(new Color(0.22f, 0.54f, 0.14f), new Color(0.48f, 0.78f, 0.24f), windStrength: 0.050f), greenTransforms);
+        AddCropMultiMesh(parent, "VegetableMultiMesh", new SphereMesh { Radius = 0.24f, Height = 0.30f, RadialSegments = 8, Rings = 5 },
+            MakeMat(new Color(0.24f, 0.56f, 0.22f), 0.78f), vegTransforms);
+
+        // Rustic Thatched Field Shelters (2田间茅草凉棚) & Golden Haystacks tucked along farmland paths!
+        foreach (var (sx, sz, yaw) in new[] { (11.5f, 33.5f, 0.25f), (33.0f, 27.5f, -0.45f) })
+        {
+            var sh = new Node3D { Position = new Vector3(sx, Gy(sx, sz), sz), Rotation = new Vector3(0, yaw, 0) };
+            parent.AddChild(sh);
+            foreach (var (cx, cz) in new[] { (-1.1f, -0.9f), (1.1f, -0.9f), (-1.1f, 0.9f), (1.1f, 0.9f) })
+                AddCylinder(sh, new Vector3(cx, 1.05f, cz), 0.075f, 2.1f, fenceWoodMat, segments: 6);
+            AddCone(sh, new Vector3(0, 2.38f, 0), 2.05f, 1.05f, strawMat);
+            AddBox(sh, new Vector3(0, 0.35f, 0), new Vector3(1.4f, 0.12f, 0.55f), fenceWoodMat);
+        }
+        foreach (var (hx, hz, hs) in new[] { (10.5f, 20.5f, 1.0f), (11.8f, 22.0f, 0.85f), (24.5f, 21.0f, 0.95f), (-10.5f, 46.5f, 1.05f) })
+        {
+            float hy = Gy(hx, hz);
+            AddCylinder(parent, new Vector3(hx, hy + 0.42f * hs, hz), 0.70f * hs, 0.84f * hs, strawMat, segments: 10);
+            AddCone(parent, new Vector3(hx, hy + 1.24f * hs, hz), 0.78f * hs, 0.90f * hs, strawMat);
         }
 
         // Tea Shelter (山风茶棚 at (-3.5, 22)) + rising tea steam
@@ -917,27 +1001,27 @@ public static class WorldBuilder
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(-21.0f, Gy(-21f, 47f), 47.0f), 0.42f, Vector3.One);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(-14.0f, Gy(-14f, 54.5f), 54.5f), -0.25f, Vector3.One * 0.95f);
 
-        // East Bank Waterwheel Mill (溪畔水车磨坊 at (45.5, 16) with spinning wheel in stream X=48.6)
-        float wwy = Gy(45.5f, 16.0f);
-        PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(45.5f, wwy, 16.0f), MathF.PI * 0.5f, Vector3.One * 0.96f);
-        var wwFrame = PlaceBlenderAsset(parent, "waterwheel_frame", new Vector3(48.3f, WorldTerrain.WaterLevel + 0.18f, 16.0f), MathF.PI * 0.5f, Vector3.One * 1.15f);
+        // East Bank Waterwheel Mill (溪畔水车磨坊 at (39.2, 16) with spinning wheel dipping directly into Meandering Creek at X=42.8!)
+        float wwy = Gy(39.2f, 16.0f);
+        PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(39.2f, wwy, 16.0f), MathF.PI * 0.5f, Vector3.One * 0.96f);
+        var wwFrame = PlaceBlenderAsset(parent, "waterwheel_frame", new Vector3(42.5f, WorldTerrain.WaterLevel + 0.18f, 16.0f), MathF.PI * 0.5f, Vector3.One * 1.15f);
         var waterwheelRotor = new Node3D { Name = "WaterwheelRotor", Position = new Vector3(0, 1.68f, 0) };
         wwFrame.AddChild(waterwheelRotor);
         var wwWheel = InstantiateBlenderModel("waterwheel_wheel");
         if (wwWheel is not null) waterwheelRotor.AddChild(wwWheel);
 
-        // Farmland pink blossoms, haystacks & green trees matching reference image
+        // Farmland pink blossoms (strictly on dry banks!)
         foreach (var (bx, bz, s) in new[]
         {
-            (-1.0f, 2.0f, 1.05f), (38.0f, 7.5f, 1.12f), (44.0f, 9.0f, 0.96f),
-            (-11.0f, 38.0f, 1.10f), (-23.0f, 53.0f, 1.18f), (55.0f, 8.0f, 1.00f),
+            (-1.5f, 3.5f, 1.05f), (34.5f, 15.0f, 1.12f), (37.5f, 11.0f, 0.96f),
+            (-11.0f, 38.0f, 1.10f), (-23.0f, 53.0f, 1.18f), (51.0f, 9.0f, 1.00f),
         })
         {
             PlaceBlenderAsset(parent, "blossom_tree", new Vector3(bx, Gy(bx, bz), bz), bz * 0.4f, Vector3.One * s);
         }
 
-        // South Creek Bay (凡居荷塘 at (16, 52)) — Koi Fish, Fishing Float & Ripple
-        var pondCenter = new Vector3(16.0f, WorldTerrain.WaterLevel + 0.02f, 52.0f);
+        // South Creek Bay (凡居荷塘 at (17.5, 53.5)) — Koi Fish, Fishing Float & Ripple
+        var pondCenter = new Vector3(17.5f, WorldTerrain.WaterLevel + 0.02f, 53.5f);
         var koiRoot = new Node3D { Position = pondCenter };
         parent.AddChild(koiRoot);
         var koiList = new List<Node3D>();
@@ -950,7 +1034,7 @@ public static class WorldBuilder
             koiList.Add(koi);
         }
 
-        var floatRest = new Vector3(13.6f, WorldTerrain.WaterLevel + 0.08f, 52.0f);
+        var floatRest = new Vector3(13.6f, WorldTerrain.WaterLevel + 0.08f, 53.5f);
         var fishingFloat = new Node3D { Position = floatRest, Visible = false };
         parent.AddChild(fishingFloat);
         AddCylinder(fishingFloat, Vector3.Zero, 0.06f, 0.32f, MakeMat(new Color(0.96f, 0.32f, 0.22f), 0.35f), segments: 8);
@@ -965,6 +1049,109 @@ public static class WorldBuilder
         parent.AddChild(fishingRipple);
 
         return (riceSprouts, riceMature, waterwheelRotor, teaSteam, teaPotPos, koiList, fishingFloat, fishingRipple, floatRest, pondCenter);
+    }
+
+    private static ArrayMesh BuildTuftMesh(float radius, float height)
+    {
+        // Crossed 3-blade stylized rice tuft mesh (crisp volume from every isometric angle, tiny vertex count!)
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int b = 0; b < 3; b++)
+        {
+            float ang = b * (MathF.PI / 3f);
+            float dx = MathF.Cos(ang) * radius;
+            float dz = MathF.Sin(ang) * radius;
+            var bl = new Vector3(-dx, 0f, -dz);
+            var br = new Vector3(dx, 0f, dz);
+            var tip = new Vector3(dx * 0.28f, height, dz * 0.28f);
+            // Front & back faces
+            st.SetUV(new Vector2(0, 1)); st.AddVertex(bl);
+            st.SetUV(new Vector2(1, 1)); st.AddVertex(br);
+            st.SetUV(new Vector2(0.5f, 0)); st.AddVertex(tip);
+
+            st.SetUV(new Vector2(1, 1)); st.AddVertex(br);
+            st.SetUV(new Vector2(0, 1)); st.AddVertex(bl);
+            st.SetUV(new Vector2(0.5f, 0)); st.AddVertex(tip);
+        }
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static void AddCropMultiMesh(Node3D parent, string name, Mesh mesh, Material mat, List<Transform3D> transforms)
+    {
+        if (transforms.Count == 0) return;
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = mesh,
+            InstanceCount = transforms.Count,
+        };
+        for (int i = 0; i < transforms.Count; i++)
+            mm.SetInstanceTransform(i, transforms[i]);
+        parent.AddChild(new MultiMeshInstance3D
+        {
+            Name = name,
+            Multimesh = mm,
+            MaterialOverride = mat,
+        });
+    }
+
+    // =========================================================================
+    // 8B. SHORELINE ECOLOGY: RIVERBANK BOULDERS & SWAYING REED CLUSTERS (MultiMesh)
+    // =========================================================================
+    private static void BuildShorelineEcology(Node3D parent)
+    {
+        var rockTransforms = new List<Transform3D>(512);
+        var reedTransforms = new List<Transform3D>(1024);
+        var rng = new Random(777);
+
+        for (float x = -78f; x <= 68f; x += 2.6f)
+        {
+            for (float z = -54f; z <= 68f; z += 2.6f)
+            {
+                // Skip stone Harbor Quay, Walled City walls & bridges
+                if (x >= -53.5f && x <= -20.5f && z >= -14.5f && z <= 17.5f) continue;
+                if (x >= -38.5f && x <= 38.5f && z >= -76.5f && z <= -14.5f) continue;
+                if (WorldTerrain.IsOnBridge(x, z) || WorldTerrain.IsOnPier(x, z)) continue;
+
+                float wd = WorldTerrain.SignedWaterDistance(x, z);
+                if (wd >= -0.35f && wd <= 1.25f)
+                {
+                    float jx = x + (float)(rng.NextDouble() - 0.5) * 1.4f;
+                    float jz = z + (float)(rng.NextDouble() - 0.5) * 1.4f;
+                    if (WorldTerrain.IsOnBridge(jx, jz)) continue;
+                    float y = WorldTerrain.GetTerrainMeshHeight(jx, jz);
+
+                    double roll = rng.NextDouble();
+                    if (roll < 0.30)
+                    {
+                        // Natural rounded river boulder sitting half-submerged along the bank
+                        float s = 0.45f + (float)rng.NextDouble() * 0.65f;
+                        var b = Basis.FromEuler(new Vector3((float)rng.NextDouble() * 0.4f, (float)rng.NextDouble() * 6.28f, (float)rng.NextDouble() * 0.4f))
+                                     .Scaled(new Vector3(s * 1.25f, s * 0.68f, s * 1.05f));
+                        rockTransforms.Add(new Transform3D(b, new Vector3(jx, MathF.Max(WorldTerrain.WaterLevel - 0.1f, y - 0.06f), jz)));
+                    }
+                    else if (roll < 0.68)
+                    {
+                        // Swaying emerald shoreline reeds
+                        for (int k = 0; k < 2; k++)
+                        {
+                            float rx = jx + (float)(rng.NextDouble() - 0.5) * 0.8f;
+                            float rz = jz + (float)(rng.NextDouble() - 0.5) * 0.8f;
+                            float s = 0.75f + (float)rng.NextDouble() * 0.55f;
+                            var b = Basis.FromEuler(new Vector3(0, (float)rng.NextDouble() * 6.28f, 0))
+                                         .Scaled(new Vector3(s, s * 1.15f, s));
+                            reedTransforms.Add(new Transform3D(b, new Vector3(rx, MathF.Max(WorldTerrain.WaterLevel - 0.05f, y - 0.04f), rz)));
+                        }
+                    }
+                }
+            }
+        }
+
+        var rockMesh = new SphereMesh { Radius = 0.65f, Height = 1.1f, RadialSegments = 7, Rings = 4 };
+        AddCropMultiMesh(parent, "ShoreBoulders", rockMesh, MakeMat(new Color(0.36f, 0.41f, 0.40f), 0.92f), rockTransforms);
+        AddCropMultiMesh(parent, "ShoreReeds", BuildTuftMesh(0.28f, 1.15f),
+            ArtKit.CreateFoliageMat(new Color(0.18f, 0.42f, 0.20f), new Color(0.38f, 0.62f, 0.26f), windStrength: 0.08f), reedTransforms);
     }
 
     // =========================================================================

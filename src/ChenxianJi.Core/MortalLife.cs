@@ -144,13 +144,13 @@ public static class MortalRules
     [
         // Southeast Farmland, Waterwheel & South Creek Bay
         new("farm", "南畦稻田", "播种 · 浇水 · 收割", 6.0f, 12.0f, 5.0f),
-        new("fishing", "凡居荷塘", "抛竿垂钓 · 观锦鲤", 14.0f, 52.0f, 4.4f),
+        new("fishing", "凡居荷塘", "抛竿垂钓 · 观锦鲤", 14.0f, 53.5f, 5.2f),
         new("tea", "山风茶棚", "品茗歇脚 · 回满气血", -3.5f, 22.0f, 3.6f),
         new("mill", "石磨晒谷场", "推磨碾米 · 翻晒竹匾稻谷", 22.0f, 24.0f, 4.2f),
         new("pavilion", "十里长亭", "竹林远眺 · 读山川风物", 60.0f, 48.0f, 4.2f),
         // South Gate Plaza (城门三岔广场)
-        new("errands", "山门驿牌", "领取送货包裹", -6.2f, -13.5f, 3.0f),
-        new("shrine", "土地祠", "焚香祈福 · 求古坊签文", 11.5f, -13.5f, 3.6f),
+        new("errands", "山门驿牌", "领取送货包裹", -6.2f, -14.2f, 3.0f),
+        new("shrine", "土地祠", "焚香祈福 · 求古坊签文", 10.5f, -14.2f, 3.6f),
         // North Walled City Four Quarters & Central Axis (正北古城主城)
         new("mirror", "照灵镜", "查验灵根与天赋", 0.0f, -36.0f, 3.4f),
         new("market", "凡居集市", "卖稻卖鱼 · 买稻种", -12.0f, -25.5f, 3.8f),
@@ -217,7 +217,7 @@ public static class MortalRules
                 "东边南溪水湾长满荷叶锦鲤，风轻的时候坐岸边歇脚，心里头最清净。",
             ]),
         new(
-            "resident_storyteller", "白先生", "城门古树说书人", 14.2f, -12.5f, 0x485B76u,
+            "resident_storyteller", "白先生", "城门古树说书人", 13.2f, -13.5f, 0x485B76u,
             [
                 "听我一句闲谈：往北入南城门便是四大坊市与五层宝塔，往西过城港石拱桥便抵湖心商港。",
                 "宝塔前立着问心石碑，后方灵坛更有六芒传送阵直通北境幽翠灵林。",

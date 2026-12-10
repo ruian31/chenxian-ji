@@ -55,7 +55,7 @@ public sealed partial class GameMain : Node3D
     private float _inputSendAccum;
     private float _animTime;
     private float _orthoSize = 22.0f;
-    private Vector3 _camFocus = new(0f, WorldTerrain.PlazaGroundY, -10.5f);
+    private Vector3 _camFocus = new(0f, WorldTerrain.PlazaGroundY, -12.8f);
     private float _camYaw = BaseCamYaw;
     private float _manualBaseYaw = BaseCamYaw;
     private float _targetCamYaw = BaseCamYaw;
@@ -68,7 +68,7 @@ public sealed partial class GameMain : Node3D
     private float _occludedTimer;
     private float _clearTimer;
     private float _manualHoldTimer;
-    private Vector3 _localPlayerPos = new(0f, WorldTerrain.PlazaGroundY, -10.5f);
+    private Vector3 _localPlayerPos = new(0f, WorldTerrain.PlazaGroundY, -12.8f);
     private bool _hasLocalPlayer;
     private Vector2 _lastAim = new(0f, 1f);
     private string _nearbySiteId = "";
@@ -148,7 +148,8 @@ public sealed partial class GameMain : Node3D
             else if (cmdArgs[i] == "--screenshot" && i + 1 < cmdArgs.Length)
             {
                 _screenshotPath = cmdArgs[i + 1];
-                _screenshotDelayFrames = 55;
+                _screenshotDelayFrames = 18;
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
             }
             else if (cmdArgs[i] == "--zone" && i + 1 < cmdArgs.Length && cmdArgs[i + 1] == "wilds")
             {

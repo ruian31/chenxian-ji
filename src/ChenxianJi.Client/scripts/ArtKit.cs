@@ -6,6 +6,7 @@ public static class ArtKit
 {
     private static Shader? _waterShader;
     private static Shader? _waterfallShader;
+    private static Shader? _terrainShader;
     private static Shader? _runeShader;
     private static Shader? _foliageShader;
     private static Shader? _lanternPoolShader;
@@ -32,6 +33,20 @@ public static class ArtKit
         var mat = new ShaderMaterial { Shader = LoadShader(ref _waterfallShader, "res://assets/shaders/waterfall.gdshader") };
         mat.SetShaderParameter("flow_speed", speed);
         mat.SetShaderParameter("streak_scale", streakScale);
+        return mat;
+    }
+
+    public static ShaderMaterial CreateBasinTerrainMat()
+    {
+        var mat = new ShaderMaterial { Shader = LoadShader(ref _terrainShader, "res://assets/shaders/basin_terrain.gdshader") };
+        mat.SetShaderParameter("grass_albedo", GD.Load<Texture2D>("res://assets/textures/meadow_grass_albedo.png"));
+        mat.SetShaderParameter("grass_normal", GD.Load<Texture2D>("res://assets/textures/meadow_grass_normal.png"));
+        mat.SetShaderParameter("road_albedo", GD.Load<Texture2D>("res://assets/textures/earth_path_albedo.png"));
+        mat.SetShaderParameter("road_normal", GD.Load<Texture2D>("res://assets/textures/earth_path_normal.png"));
+        mat.SetShaderParameter("stone_albedo", GD.Load<Texture2D>("res://assets/textures/stone_courtyard_albedo.png"));
+        mat.SetShaderParameter("stone_normal", GD.Load<Texture2D>("res://assets/textures/stone_courtyard_normal.png"));
+        mat.SetShaderParameter("cliff_albedo", GD.Load<Texture2D>("res://assets/textures/stone_carved_albedo.png"));
+        mat.SetShaderParameter("cliff_normal", GD.Load<Texture2D>("res://assets/textures/stone_carved_normal.png"));
         return mat;
     }
 

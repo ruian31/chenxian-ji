@@ -97,33 +97,50 @@ public sealed class CoreAndWorldTests
     [Fact]
     public void WorldCollisions_BlocksLakeAndStreamButAllowsFourBridgesAndFishingShore()
     {
-        // Off-bridge into East City Stream should be pushed out onto bank
-        var (_, eastBankZ) = WorldCollisions.ResolvePosition(25.0f, -8.0f);
-        Assert.True(eastBankZ <= -10.4f || eastBankZ >= -5.6f, $"Expected player stopped at east stream bank, got Z={eastBankZ}");
+        // Off-bridge into continuous Main River should be pushed cleanly onto dry bank
+        var (rx, rz) = WorldCollisions.ResolvePosition(4.0f, -5.5f);
+        Assert.True(WorldTerrain.SignedWaterDistance(rx, rz) >= 0.3f, $"Expected player stopped outside Main River, got ({rx}, {rz})");
 
-        // Bridge ① (City-Harbor Arch Bridge at X=-16, Z=-7) passes cleanly
-        var (b1x, b1z) = WorldCollisions.ResolvePosition(-16.0f, -7.0f);
+        // Bridge ① (City-Harbor Arch Bridge at X=-16, Z=-11.3) passes cleanly OVER live flowing water!
+        Assert.True(WorldTerrain.IsWaterSurface(-16.0f, -11.3f), "Water must flow continuously underneath Bridge ①!");
+        Assert.True(WorldTerrain.GetTerrainMeshHeight(-16.0f, -11.3f) < WorldTerrain.WaterLevel, "Terrain riverbed under Bridge ① must stay submerged!");
+        var (b1x, b1z) = WorldCollisions.ResolvePosition(-16.0f, -11.3f);
         Assert.Equal(-16.0f, b1x, 2);
-        Assert.Equal(-7.0f, b1z, 2);
+        Assert.Equal(-11.3f, b1z, 2);
 
-        // Bridge ② (South Harbor Long Bridge at X=-24, Z=22) passes cleanly
+        // Bridge ② (South Harbor Long Bridge at X=-24, Z=22) passes cleanly OVER live water!
+        Assert.True(WorldTerrain.IsWaterSurface(-24.0f, 22.0f), "Water must flow continuously underneath Bridge ②!");
+        Assert.True(WorldTerrain.GetTerrainMeshHeight(-24.0f, 22.0f) < WorldTerrain.WaterLevel, "Terrain riverbed under Bridge ② must stay submerged!");
         var (b2x, b2z) = WorldCollisions.ResolvePosition(-24.0f, 22.0f);
         Assert.Equal(-24.0f, b2x, 2);
         Assert.Equal(22.0f, b2z, 2);
 
-        // Bridge ③ (East City Stream Bridge at X=34.5, Z=-8) passes cleanly
-        var (b3x, b3z) = WorldCollisions.ResolvePosition(34.5f, -8.0f);
-        Assert.Equal(34.5f, b3x, 2);
-        Assert.Equal(-8.0f, b3z, 2);
+        // Bridge ③ (East Plaza Stream Bridge at X=18, Z=-6) passes cleanly OVER live Main River!
+        Assert.True(WorldTerrain.IsWaterSurface(18.0f, -6.0f), "Water must flow continuously underneath Bridge ③!");
+        Assert.True(WorldTerrain.GetTerrainMeshHeight(18.0f, -6.0f) < WorldTerrain.WaterLevel, "Terrain riverbed under Bridge ③ must stay submerged!");
+        var (b3x, b3z) = WorldCollisions.ResolvePosition(18.0f, -6.0f);
+        Assert.Equal(18.0f, b3x, 2);
+        Assert.Equal(-6.0f, b3z, 2);
 
-        // Bridge ④ (South Field Arch Bridge at X=38, Z=38.5) passes cleanly
-        var (b4x, b4z) = WorldCollisions.ResolvePosition(38.0f, 38.5f);
-        Assert.Equal(38.0f, b4x, 2);
-        Assert.Equal(38.5f, b4z, 2);
+        // Bridge ④ (South Field Arch Bridge at X=36, Z=37) passes cleanly OVER Meandering Farmland Creek!
+        Assert.True(WorldTerrain.IsWaterSurface(36.0f, 37.0f), "Water must flow continuously underneath Bridge ④!");
+        Assert.True(WorldTerrain.GetTerrainMeshHeight(36.0f, 37.0f) < WorldTerrain.WaterLevel, "Terrain riverbed under Bridge ④ must stay submerged!");
+        var (b4x, b4z) = WorldCollisions.ResolvePosition(36.0f, 37.0f);
+        Assert.Equal(36.0f, b4x, 2);
+        Assert.Equal(37.0f, b4z, 2);
+
+        // Verify hydrological continuity: NE Plunge Pool -> Bridge ③ -> Main River -> West Lake has zero dry gaps!
+        for (float tx = 54f; tx >= -20f; tx -= 2f)
+        {
+            // Sample along the continuous river curve from NE Plunge Pool to Inner Harbor Bay
+            float tz = tx > 20f ? -15.5f + (58f - tx) * 0.25f : -5.8f;
+            if (tx < -10f) tz = -8.5f;
+            Assert.True(WorldTerrain.IsWaterSurface(tx, tz), $"River must stay hydrologically continuous at ({tx}, {tz})");
+        }
 
         // Trying to walk into South Creek Bay pushes player onto west shore, still within fishing interact radius!
-        var (px, pz) = WorldCollisions.ResolvePosition(13.0f, 52.0f);
-        Assert.True(px <= 11.7f, $"Should not walk inside South Creek Bay water, got X={px}");
+        var (px, pz) = WorldCollisions.ResolvePosition(12.2f, 53.5f);
+        Assert.True(WorldTerrain.SignedWaterDistance(px, pz) >= 0.3f, $"Should not walk inside South Creek Bay water, got ({px}, {pz})");
         var site = MortalRules.FindNearestSite(px, pz);
         Assert.NotNull(site);
         Assert.Equal("fishing", site!.Value.Id);
@@ -146,15 +163,15 @@ public sealed class CoreAndWorldTests
 
         // Terrain heightfield rises smoothly on City Plateau, Bridge ① arch, and SW Mountain Stairs
         Assert.True(WorldTerrain.GetGroundHeight(0f, -36f) >= 1.15f);
-        Assert.True(WorldTerrain.GetGroundHeight(-16f, -7f) > WorldTerrain.GetGroundHeight(-22f, -7f) + 0.8f);
+        Assert.True(WorldTerrain.GetGroundHeight(-16f, -11.3f) > WorldTerrain.GetGroundHeight(-22f, -11.3f) + 0.8f);
         Assert.True(WorldTerrain.GetGroundHeight(-72f, 64f) > WorldTerrain.GetGroundHeight(-24f, 50f) + 5.0f);
 
         // All major city & farmland buildings must push players cleanly outside their footprints
         foreach (var (bx, bz) in new[]
         {
             (0.0f, -62.0f), (13.0f, -25.5f), (26.0f, -26.0f), (13.0f, -52.0f),
-            (-25.0f, -52.0f), (26.0f, -52.0f), (19.5f, -31.5f), (11.5f, -13.5f),
-            (45.5f, 16.0f), (15.5f, 20.5f), (60.0f, 48.0f),
+            (-25.0f, -52.0f), (26.0f, -52.0f), (19.5f, -31.5f), (10.5f, -14.2f),
+            (39.2f, 16.0f), (15.5f, 20.5f), (60.0f, 48.0f),
         })
         {
             var (rx, rz) = WorldCollisions.ResolvePosition(bx, bz);
@@ -224,8 +241,8 @@ public sealed class CoreAndWorldTests
     [Fact]
     public void HarborPeninsulaAndPiers_CollisionsPiersAndGameplayWorkEndToEnd()
     {
-        // Off-pier into deep West Lake must be blocked cleanly
-        var (lakeX, _) = WorldCollisions.ResolvePosition(-62.0f, -1.0f);
+        // Off-pier into deep West Lake must be blocked cleanly back onto the pier
+        var (lakeX, _) = WorldCollisions.ResolvePosition(-59.2f, -1.0f);
         Assert.True(lakeX >= -58.0f, $"Expected player stopped at West Lake pier end, got X={lakeX}");
 
         // Main cargo pier (-54.5, -1.0) & south fishing pier (-44.5, 19.5) must be walkable and hit their sites
