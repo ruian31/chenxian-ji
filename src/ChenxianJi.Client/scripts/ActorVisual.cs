@@ -35,6 +35,7 @@ public sealed partial class ActorVisual : Node3D
     private Label3D? _statusLabel;
 
     private Vector3 _targetPos;
+    private byte _boardedBoatId;
     private float _targetYaw;
     private float _walkPhase;
     private float _idleTime;
@@ -68,16 +69,13 @@ public sealed partial class ActorVisual : Node3D
         return inst;
     }
 
-    public void Init(ActorSnapshot snap, bool isLocal, SystemFont font)
+    public void Init(ActorSnapshot snap, Vector3 position, bool isLocal, SystemFont font)
     {
         _isLocal = isLocal;
         _isBot = snap.IsBot;
         _isDummy = snap.Name.Contains("石傀");
         _beastDef = BeastCatalog.Get(snap.Species);
         _isBeast = _beastDef is not null;
-
-        Position = new Vector3(snap.X, WorldTerrain.GetActorHeight(snap.X, snap.Z, snap.Zone, snap.IsFlying), snap.Z);
-        _targetPos = Position;
 
         var shadowSize = _isDummy ? 2.3f : _isBeast ? MathF.Max(1.35f, _beastDef!.Radius * 2.5f) : 1.35f;
         WorldBuilder.AddShadowDisc(this, shadowSize, 0.48f);
@@ -116,7 +114,7 @@ public sealed partial class ActorVisual : Node3D
             AddChild(_statusLabel);
         }
 
-        ApplySnapshot(snap, snapImmediate: true);
+        ApplySnapshot(snap, position, snapImmediate: true);
     }
 
     private static float BeastLabelHeight(string id) => id switch
@@ -217,13 +215,19 @@ public sealed partial class ActorVisual : Node3D
         BindSword(rig);
     }
 
-    public void ApplySnapshot(ActorSnapshot snap, bool snapImmediate = false)
+    public void ApplySnapshot(ActorSnapshot snap, Vector3 position, bool snapImmediate = false)
     {
-        _targetPos = new Vector3(snap.X, WorldTerrain.GetActorHeight(snap.X, snap.Z, snap.Zone, snap.IsFlying), snap.Z);
-        if (snapImmediate)
+        _targetPos = position;
+        if (snapImmediate || snap.BoardedBoatId != 0 || _boardedBoatId != snap.BoardedBoatId)
         {
             Position = _targetPos;
         }
+        if (snap.BoardedBoatId != _boardedBoatId)
+        {
+            _swimBlend = 0f;
+            _smoothHumanMove = 0f;
+        }
+        _boardedBoatId = snap.BoardedBoatId;
 
         if (MathF.Abs(snap.FacingX) + MathF.Abs(snap.FacingZ) > 0.01f)
         {

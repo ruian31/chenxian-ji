@@ -322,6 +322,12 @@ public sealed partial class GameMain : Node3D
 
     private void HandleInteractKey()
     {
+        if (_hasLocalPlayer && _nearbyBoatInteract && !IsAnyModalOpen())
+        {
+            _queuedAction = ActionKind.InteractBoat;
+            return;
+        }
+
         if (_activeZone == ZoneId.Sanctuary && !string.IsNullOrEmpty(_nearbySiteId))
         {
             if (_mortalPanel.Visible && _mortalPanel.ActiveSiteId == _nearbySiteId)
@@ -522,16 +528,7 @@ public sealed partial class GameMain : Node3D
             rack.Rotation = new Vector3(0f, rack.Rotation.Y, MathF.Sin(_animTime * 1.6f + i * 1.4f) * 0.028f);
         }
 
-        // Qingxi Riverbay floating boats gently bobbing & rocking on water waves
-        for (int i = 0; i < _sanctuary.FloatingBoats.Count; i++)
-        {
-            var (boat, baseY, phase) = _sanctuary.FloatingBoats[i];
-            var bob = MathF.Sin(_animTime * 1.35f + phase) * 0.055f;
-            var roll = MathF.Sin(_animTime * 1.05f + phase + 0.7f) * 0.024f;
-            var pitch = MathF.Cos(_animTime * 0.85f + phase) * 0.015f;
-            boat.Position = new Vector3(boat.Position.X, baseY + bob, boat.Position.Z);
-            boat.Rotation = new Vector3(pitch, boat.Rotation.Y, roll);
-        }
+        AnimateHarborBoats();
 
         if (_sanctuary.RiverFishingFloat.Visible)
         {
@@ -763,18 +760,23 @@ public sealed partial class GameMain : Node3D
         {
             seenIds.Add(actor.Id);
             var isLocal = actor.Id == _net.LocalPlayerId;
-            if (isLocal) localActor = actor;
+            var position = GetActorPosition(actor);
+            if (isLocal)
+            {
+                localActor = actor;
+                _localPlayerPos = position;
+            }
 
             if (!_visuals.TryGetValue(actor.Id, out var visual))
             {
                 visual = new ActorVisual { Name = $"Actor_{actor.Id}" };
                 _actorsRoot.AddChild(visual);
-                visual.Init(actor, isLocal, _font);
+                visual.Init(actor, position, isLocal, _font);
                 _visuals[actor.Id] = visual;
             }
             else
             {
-                visual.ApplySnapshot(actor);
+                visual.ApplySnapshot(actor, position);
             }
         }
 
@@ -792,8 +794,6 @@ public sealed partial class GameMain : Node3D
         _worldMap.UpdatePlayer(snap.Zone, localActor);
         if (localActor is not null)
         {
-            var localGroundY = WorldTerrain.GetActorHeight(localActor.X, localActor.Z, snap.Zone, localActor.IsFlying);
-            _localPlayerPos = new Vector3(localActor.X, localGroundY, localActor.Z);
             if (_camOverride is null)
             {
                 var lead = new Vector3(-MathF.Sin(_camYaw), 0f, -MathF.Cos(_camYaw)) * 0.9f;
@@ -823,7 +823,7 @@ public sealed partial class GameMain : Node3D
                 _coinsLabel.Text = $"铜钱 {mortal.Coins}   稻谷 {mortal.Rice}   鲜鱼 {mortal.Fish}   生计 {mortal.CompletedTasks.Count}/{MortalRules.Tasks.Count}";
             }
 
-            UpdateNearbyPrompt(localActor.X, localActor.Z);
+            UpdateNearbyPrompt(localActor);
             RefreshSkillBar(combat);
         }
 
@@ -845,8 +845,10 @@ public sealed partial class GameMain : Node3D
         _slotFlyLbl.Text = $"[Shift] 御剑\n{(combat.IsFlying ? "★疾行中" : "御剑疾行")}";
     }
 
-    private void UpdateNearbyPrompt(float x, float z)
+    private void UpdateNearbyPrompt(ActorSnapshot actor)
     {
+        var (x, z) = (actor.X, actor.Z);
+        _nearbyBoatInteract = false;
         if (_activeZone == ZoneId.Wilds)
         {
             var portal = CombatRules.WildsPortalZone;
@@ -877,6 +879,8 @@ public sealed partial class GameMain : Node3D
             if (_mortalPanel.Visible) _mortalPanel.Close();
             return;
         }
+
+        if (TryShowBoatPrompt(actor)) return;
 
         var site = MortalRules.FindNearestSite(x, z);
         if (site is not null)

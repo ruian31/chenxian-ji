@@ -3,7 +3,7 @@ using ChenxianJi.Core;
 
 namespace ChenxianJi.Server;
 
-public sealed class ActorState
+public sealed partial class ActorState
 {
     public int Id { get; init; }
     public string Name { get; set; } = "";
@@ -137,6 +137,7 @@ public sealed class ActorState
         DodgeTimer = Round2(DodgeTimer),
         AttackTimer = Round2(AttackTimer),
         IsFlying = IsFlying,
+        BoardedBoatId = BoardedBoatId,
         ComboStep = ComboStep,
         CounterReady = CounterReadyTimer > 0f,
     };
@@ -159,7 +160,7 @@ public sealed class ActorState
     };
 }
 
-public sealed class WorldSimulation
+public sealed partial class WorldSimulation
 {
     private readonly Dictionary<int, ActorState> _actors = [];
     private readonly List<CombatEffectEvent> _frameEvents = [];
@@ -304,6 +305,9 @@ public sealed class WorldSimulation
         if (!_actors.TryGetValue(actorId, out var actor))
             return (null, "");
 
+        if (actor.BoardedBoatId != 0)
+            return (actor.Mortal.ToView(_nowSec, ""), "");
+
         // Cross-realm merchant trade at Qingxi Ferry Dock: sell wilds beast drop for 25 coins!
         if (siteId == "ferry" && action == "trade-drop")
         {
@@ -388,7 +392,7 @@ public sealed class WorldSimulation
         {
             CancelPlayerPath(actor);
         }
-        else if (input.Destination is { } target && target.Zone == actor.Zone)
+        else if (actor.BoardedBoatId == 0 && input.Destination is { } target && target.Zone == actor.Zone)
         {
             actor.PendingDestination = new Vector2(target.X, target.Z);
         }
@@ -945,6 +949,7 @@ public sealed class WorldSimulation
         {
             // Safe retreat to zone portal with half HP so testing/combat never dead-ends
             CancelPlayerPath(player);
+            player.BoardedBoatId = 0;
             player.Hp = Math.Max(20, player.MaxHp / 2);
             player.Spirit = player.MaxSpirit;
             player.BurnTimer = 0f;
@@ -1001,6 +1006,12 @@ public sealed class WorldSimulation
         }
 
         var def = Realms.Get(actor.RealmRank);
+        if (actor.BoardedBoatId != 0)
+        {
+            ProcessPlayerActions(actor, def, nowF);
+            return;
+        }
+
         var moveX = input.MoveX;
         var moveZ = input.MoveZ;
         var moveLen = MathF.Sqrt(moveX * moveX + moveZ * moveZ);
@@ -1081,11 +1092,13 @@ public sealed class WorldSimulation
             }
         }
 
-        while (actor.PendingActions.Count > 0)
-        {
-            var action = actor.PendingActions.Dequeue();
+        ProcessPlayerActions(actor, def, nowF);
+    }
+
+    private void ProcessPlayerActions(ActorState actor, RealmDef def, float nowF)
+    {
+        while (actor.PendingActions.TryDequeue(out var action))
             HandlePlayerAction(actor, action, def, nowF);
-        }
     }
 
     private static bool BlocksPlayerMovement(ActorState other, ZoneId zone) =>
@@ -1113,6 +1126,8 @@ public sealed class WorldSimulation
 
     private void HandlePlayerAction(ActorState actor, ActionKind action, RealmDef def, float nowF)
     {
+        if (actor.BoardedBoatId != 0 && action is not (ActionKind.InteractBoat or ActionKind.SwitchZone)) return;
+
         switch (action)
         {
             case ActionKind.Dodge when actor.DodgeCooldown <= 0f:
@@ -1166,6 +1181,10 @@ public sealed class WorldSimulation
             case ActionKind.Interact when actor.InteractCooldown <= 0f:
                 actor.InteractCooldown = 0.55f;
                 HandleWorldInteract(actor);
+                break;
+
+            case ActionKind.InteractBoat when actor.InteractCooldown <= 0f:
+                InteractWithHarborBoat(actor);
                 break;
         }
     }
@@ -1498,6 +1517,7 @@ public sealed class WorldSimulation
     public void SwitchPlayerZone(ActorState actor)
     {
         CancelPlayerPath(actor);
+        actor.BoardedBoatId = 0;
         if (actor.Zone == ZoneId.Sanctuary)
         {
             actor.Zone = ZoneId.Wilds;

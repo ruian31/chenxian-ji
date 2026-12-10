@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace ChenxianJi.Core;
 
 public readonly record struct BoxCollider2D(float CenterX, float CenterZ, float HalfX, float HalfZ);
@@ -294,6 +296,10 @@ public static class WorldCollisions
                 var (dx, dz) = OffsetFromBox(x, z, box);
                 if (dx * dx + dz * dz < radius * radius) return false;
             }
+
+            var point = new Vector2(x, z);
+            foreach (var boat in HarborBoats.All)
+                if (boat.OverlapsHull(point, radius)) return false;
         }
 
         foreach (var circle in zone == ZoneId.Wilds ? WildsCircles : Circles)
@@ -369,6 +375,14 @@ public static class WorldCollisions
                         z += minDist;
                     }
                 }
+            }
+
+            if (zone == ZoneId.Sanctuary)
+            {
+                var point = new Vector2(x, z);
+                foreach (var boat in HarborBoats.All)
+                    point = boat.PushOutsideHull(point, radius);
+                (x, z) = (point.X, point.Y);
             }
         }
 

@@ -14,6 +14,7 @@ public enum ActionKind : byte
     MyriadSwords = 6,
     ToggleFlight = 7,
     SwitchZone = 8,
+    InteractBoat = 9,
 }
 
 public sealed class ClientJoinMessage
@@ -66,6 +67,7 @@ public sealed class ActorSnapshot
     [JsonPropertyName("dt")] public float DodgeTimer { get; set; }
     [JsonPropertyName("at")] public float AttackTimer { get; set; }
     [JsonPropertyName("fl")] public bool IsFlying { get; set; }
+    [JsonPropertyName("boat")] public byte BoardedBoatId { get; set; }
     [JsonPropertyName("cb")] public int ComboStep { get; set; }
     [JsonPropertyName("cr")] public bool CounterReady { get; set; }
 }

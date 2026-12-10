@@ -22,7 +22,7 @@ public sealed class SanctuaryVisualRefs
     public required Node3D WaterwheelRotor;
     public required OmniLight3D ForgeFireLight;
     public required List<Node3D> SwayingClothRacks;
-    public required List<(Node3D Node, float BaseY, float Phase)> FloatingBoats;
+    public required Dictionary<byte, (HarborBoat Boat, Node3D Node)> FloatingBoats;
     public required MeshInstance3D TeleportRune;
     public required Vector3 PondCenter;
     public required Vector3 TeaPotPos;
@@ -929,11 +929,10 @@ public static partial class WorldBuilder
     // =========================================================================
     // 6. REGION C: WEST LAKE, HARBOR PENINSULA, 3 PIERS, FLEET & ISLANDS
     // =========================================================================
-    private static (List<(Node3D, float, float)> Boats, Node3D RiverFloat, MeshInstance3D RiverRipple, Vector3 RiverFloatRest)
+    private static (Dictionary<byte, (HarborBoat, Node3D)> Boats, Node3D RiverFloat, MeshInstance3D RiverRipple, Vector3 RiverFloatRest)
         BuildWestLakeAndHarbor(Node3D parent, SystemFont font)
     {
         float hy = WorldTerrain.HarborGroundY;
-        var boats = new List<(Node3D, float, float)>();
 
         // Harbor Peninsula buildings (bustling waterfront rows + stalls + lanterns!)
         var postSite = MortalRules.Sites.First(s => s.Id == "post");
@@ -973,21 +972,13 @@ public static partial class WorldBuilder
         };
         parent.AddChild(riverRipple);
 
-        // Harbor Fleet: Tall Chinese Sailboat + Merchant Barge + 5 Canopy Boats!
-        float wy = WorldTerrain.WaterLevel - 0.12f;
-        void AddFloatingShip(string stem, Vector3 pos, float yaw, float scale, float phase)
+        var boats = new Dictionary<byte, (HarborBoat, Node3D)>();
+        foreach (var boat in HarborBoats.All)
         {
-            var ship = PlaceBlenderAsset(parent, stem, pos, yaw, Vector3.One * scale);
-            boats.Add((ship, pos.Y, phase));
+            var position = new Vector3(boat.Center.X, HarborBoats.BaseY, boat.Center.Y);
+            var node = PlaceBlenderAsset(parent, boat.Model.Asset, position, boat.Yaw, Vector3.One * boat.Scale);
+            boats.Add(boat.Id, (boat, node));
         }
-
-        AddFloatingShip("tall_sailboat", new Vector3(-58.5f, wy, 9.5f), 0.35f, 1.12f, 0.0f);
-        AddFloatingShip("merchant_barge", new Vector3(-62.0f, wy, -4.55f), 0.12f, 1.05f, 1.1f);
-        AddFloatingShip("canopy_boat", new Vector3(-55.4f, wy, -11.1f), 0f, 1.0f, 2.0f);
-        AddFloatingShip("canopy_boat", new Vector3(-51.5f, wy, 20.5f), -0.45f, 0.95f, 2.9f);
-        AddFloatingShip("canopy_boat", new Vector3(-34.5f, wy, 19.8f), 0.55f, 0.95f, 3.8f);
-        AddFloatingShip("canopy_boat", new Vector3(-16.5f, wy, 6.5f), -0.85f, 0.92f, 4.7f);
-        AddFloatingShip("canopy_boat", new Vector3(-16.0f, wy, 13.5f), -0.60f, 0.90f, 5.4f);
 
         // Lake Islands: 1) Pavilion Island (-68, 4), 2) Two Rocky Pine Islets (-46, 30) & (-35, 34)
         PlaceBlenderAsset(parent, "lotus_pavilion", new Vector3(-68f, 1.15f, 4f), 0.3f, Vector3.One * 1.15f);
@@ -1004,7 +995,6 @@ public static partial class WorldBuilder
         AddBox(parent, new Vector3(-63.2f, 0.72f, -22.2f), new Vector3(3.4f, 1.2f, 2.8f), jettyStone);
         AddBox(parent, new Vector3(-61.8f, 0.36f, -21.2f), new Vector3(2.8f, 0.9f, 2.4f), jettyStone);
         AddBox(parent, new Vector3(-60.6f, 0.04f, -20.4f), new Vector3(2.4f, 0.6f, 2.2f), jettyStone);
-        AddFloatingShip("canopy_boat", new Vector3(-58.5f, wy, -22.5f), 0.95f, 0.95f, 6.1f);
 
         // Floating Lotus Clusters around the West Lake & South Creek Bay
         foreach (var (lx, lz, s) in new[]
