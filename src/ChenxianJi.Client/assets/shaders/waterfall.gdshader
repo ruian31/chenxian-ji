@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 
-uniform vec4 water_color : source_color = vec4(0.32, 0.72, 0.80, 0.88);
-uniform vec4 foam_color : source_color = vec4(0.94, 0.98, 1.00, 0.96);
-uniform float flow_speed = 1.45;
-uniform float streak_scale = 7.5;
+uniform vec4 water_color : source_color = vec4(0.56, 0.86, 0.94, 0.92);
+uniform vec4 foam_color : source_color = vec4(0.98, 1.00, 1.00, 0.98);
+uniform float flow_speed = 1.65;
+uniform float streak_scale = 8.5;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -33,13 +33,13 @@ void fragment() {
     float bot_foam = smoothstep(0.76, 1.0, UV.y);
     float edge_fade = smoothstep(0.0, 0.12, UV.x) * (1.0 - smoothstep(0.88, 1.0, UV.x));
 
-    float foam = clamp(streaks * 0.72 + top_foam * 0.65 + bot_foam * 0.85, 0.0, 1.0);
+    float foam = clamp(streaks * 0.85 + top_foam * 0.75 + bot_foam * 0.92, 0.0, 1.0);
     vec3 col = mix(water_color.rgb, foam_color.rgb, foam);
 
     ALBEDO = col;
-    ROUGHNESS = 0.18;
-    METALLIC = 0.04;
-    SPECULAR = 0.70;
-    EMISSION = foam_color.rgb * (foam * 0.24 + bot_foam * 0.18);
-    ALPHA = clamp(mix(water_color.a, foam_color.a, foam) * (0.45 + 0.55 * edge_fade), 0.0, 0.96);
+    ROUGHNESS = 0.16;
+    METALLIC = 0.02;
+    SPECULAR = 0.75;
+    EMISSION = foam_color.rgb * (foam * 0.42 + bot_foam * 0.25);
+    ALPHA = clamp(mix(0.76, 0.98, foam) * (0.55 + 0.45 * edge_fade), 0.0, 0.98);
 }
