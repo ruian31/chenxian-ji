@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using ChenxianJi.Core;
 using LiteNetLib;
 
@@ -133,6 +134,11 @@ public static class Program
             e.Cancel = true;
             cts.Cancel();
         };
+        using var sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx =>
+        {
+            ctx.Cancel = true;
+            cts.Cancel();
+        });
 
         const float tickDt = 1f / 30f;
         var sw = Stopwatch.StartNew();
