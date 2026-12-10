@@ -160,6 +160,7 @@ public static partial class WorldBuilder
 
         // 8. Region E & F: Southeast Bamboo Grove, Shoreline Ecology, Meadow Grass/Wildflowers, Forested Mountains & Drifting Petals!
         BuildBambooGroveAndMountainWonders(root, font);
+        BuildLinanVenues(root, font);
         BuildShorelineEcology(root);
         BuildMeadowGrassFlowersAndForest(root);
         BuildDriftingBlossomPetals(root);
@@ -214,6 +215,7 @@ public static partial class WorldBuilder
         [(-14f, 51.0f, 1.8f), (-2f, 53.0f, 1.7f), (10.5f, 53.5f, 1.9f)],
         // Farmland East-West Crosspath -> Waterwheel Mill
         [(-1f, 16f, 1.15f), (31f, 16f, 1.15f), (37.5f, 16f, 1.4f)],
+        .. GetLinanVenuePaths(),
     ];
 
     internal static float DistanceToRoads(float x, float z)
@@ -818,10 +820,11 @@ public static partial class WorldBuilder
         // --- 西南坊 · 商贸坊 ---
         var marketSite = MortalRules.Sites.First(s => s.Id == "market");
         PlaceBlenderPropWithTitle(parent, "market_stall", new Vector3(marketSite.X, cy, marketSite.Z), 0f, "凡居集市", new Vector3(0, 2.244f, 2.295f), -24f, 6.0f, font);
-        PlaceBlenderPavilion(parent, "mortal_inn", new Vector3(-26f, cy, -26f), 0.08f, 1.04f, "聚福客栈", font);
+        PlaceBlenderPavilion(parent, "mortal_inn", new Vector3(-26f, cy, -26f), 0.08f, 1.04f, LinanVenues.Inn.Site.Name, font);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(-12f, cy, -35f), 0f, Vector3.One);
         PlaceBlenderPavilion(parent, "granary_hall", new Vector3(-26f, cy, -36f), 0.0f, 1.0f, "古城粮栈", font);
-        PlaceBlenderAsset(parent, "market_stall", new Vector3(-31.5f, cy, -31f), MathF.PI * 0.5f, Vector3.One * 0.88f);
+        PlaceBlenderPropWithTitle(parent, "market_stall", new Vector3(-31.5f, cy, -31f), MathF.PI * 0.5f,
+            LinanVenues.GeneralStore.Site.Name, new Vector3(0, 2.244f, 2.295f), -24f, 5.5f, font);
 
         // --- 东南坊 · 百工医药坊 ---
         var smithySite = MortalRules.Sites.First(s => s.Id == "smithy");
@@ -841,7 +844,8 @@ public static partial class WorldBuilder
 
         var workshopSite = MortalRules.Sites.First(s => s.Id == "workshop");
         PlaceBlenderPropWithTitle(parent, "workshop_stall", new Vector3(workshopSite.X, cy, workshopSite.Z), 0f, "木作工棚", new Vector3(0, 2.244f, 2.295f), -24f, 6.0f, font);
-        PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(26f, cy, -36f), 0f, Vector3.One);
+        PlaceBlenderPropWithTitle(parent, "ancient_cottage", new Vector3(26f, cy, -36f), 0f,
+            LinanVenues.DyeWorks.Site.Name, new Vector3(0, 2.23f, 2.34f), -24f, 6.0f, font);
 
         var well = BuildWell(parent);
 
@@ -854,7 +858,7 @@ public static partial class WorldBuilder
 
         // --- 西北坊 · 府邸客舍坊 ---
         PlaceBlenderAsset(parent, "city_mansion", new Vector3(-25f, cy, -52f), 0f, Vector3.One);
-        PlaceBlenderPavilion(parent, "ancient_tavern", new Vector3(-12f, cy, -52f), 0f, 0.92f, "青云书院", font);
+        PlaceBlenderPavilion(parent, "ancient_tavern", new Vector3(-12f, cy, -52f), 0f, 0.92f, LinanVenues.Academy.Site.Name, font);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(-26f, cy, -64f), 0.05f, Vector3.One);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(-13f, cy, -64f), -0.04f, Vector3.One);
         PlaceBlenderAsset(parent, "mortal_inn", new Vector3(-31.2f, cy, -58f), MathF.PI * 0.5f, Vector3.One * 0.82f);
@@ -864,7 +868,7 @@ public static partial class WorldBuilder
         var tavernRoot = PlaceBlenderPropWithTitle(parent, "ancient_tavern", new Vector3(tavernSite.X, cy, tavernSite.Z), 0f, "望山酒肆", new Vector3(0, 2.896f, 3.102f), -24f, 9.6f, font);
         AddPointLight(tavernRoot, new Vector3(0, 2.2f, 2.95f), new Color(1.0f, 0.68f, 0.36f), 1.45f, 8.5f);
         PlaceBlenderAsset(parent, "city_mansion", new Vector3(26f, cy, -52f), 0f, Vector3.One);
-        PlaceBlenderPavilion(parent, "granary_hall", new Vector3(26f, cy, -64f), 0f, 1.02f, "镇远宗祠", font);
+        PlaceBlenderPavilion(parent, "granary_hall", new Vector3(26f, cy, -64f), 0f, 1.02f, LinanVenues.AncestralHall.Site.Name, font);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(13f, cy, -64f), 0f, Vector3.One);
         PlaceBlenderAsset(parent, "ancient_cottage", new Vector3(31.2f, cy, -58f), -MathF.PI * 0.5f, Vector3.One * 0.85f);
 
@@ -1384,8 +1388,8 @@ public static partial class WorldBuilder
         // Dense Emerald Bamboo Forest across the Southeast corner (X in [44, 84], Z in [28, 70])
         (float x, float z, float s)[] bambooSpots =
         [
-            (46f, 34f, 1.15f), (52f, 32f, 1.20f), (58f, 30f, 1.10f), (65f, 32f, 1.25f), (72f, 34f, 1.18f),
-            (48f, 41f, 1.12f), (54f, 39f, 1.05f), (67f, 40f, 1.22f), (74f, 42f, 1.25f), (79f, 38f, 1.15f),
+            (46f, 34f, 1.15f), (50f, 28f, 1.20f), (55f, 33f, 1.10f), (72f, 19f, 1.25f), (80f, 29f, 1.18f),
+            (48f, 41f, 1.12f), (54f, 39f, 1.05f), (64f, 44f, 1.22f), (80f, 43f, 1.25f), (82.5f, 37f, 1.15f),
             (44f, 49f, 1.20f), (50f, 52f, 1.18f), (55f, 56f, 1.22f), (62f, 55f, 1.10f), (72f, 52f, 1.25f),
             (78f, 50f, 1.20f), (42f, 58f, 1.22f), (48f, 62f, 1.25f), (56f, 64f, 1.18f), (63f, 66f, 1.22f),
             (75f, 62f, 1.28f), (81f, 58f, 1.24f), (36f, 54f, 1.12f), (34f, 62f, 1.18f),
