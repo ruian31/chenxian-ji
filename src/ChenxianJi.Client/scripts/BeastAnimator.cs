@@ -8,7 +8,7 @@ namespace ChenxianJi.Client;
 /// Captures each joint's rest transform once on Bind() and applies smooth, non-jittering
 /// Idle / Walk / Windup / Strike / Staggered / Hit / Dead animations relative to rest pose.
 /// </summary>
-public sealed class BeastAnimator
+public sealed class BeastAnimator : IBeastAnimator
 {
     private readonly record struct JointRef(Node3D Node, Vector3 RestPos, Vector3 RestRot, Vector3 RestScale);
 

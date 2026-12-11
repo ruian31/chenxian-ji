@@ -20,7 +20,7 @@ public sealed partial class ActorVisual : Node3D
     private Node3D? _rightArm;
 
     // Beast-specific articulated animator & live telegraph
-    private BeastAnimator? _beastAnim;
+    private IBeastAnimator? _beastAnim;
     private MeshInstance3D? _telegraphMesh;
     private StandardMaterial3D? _telegraphMat;
     private BeastDef? _beastDef;
@@ -138,11 +138,37 @@ public sealed partial class ActorVisual : Node3D
 
     private void MountBeastRig(BeastDef def)
     {
-        var rig = LoadModelScene($"beast_{def.Id}");
-        if (rig is null) return;
-        _rigNode = rig;
-        _modelRoot.AddChild(rig);
-        _beastAnim = new BeastAnimator(def.Id, rig);
+        Node3D? rig = null;
+        var tripoStem = $"beasts/{def.Id}";
+        if (ResourceLoader.Exists($"res://assets/models/{tripoStem}.glb", "PackedScene"))
+        {
+            rig = LoadModelScene(tripoStem);
+            if (rig is not null)
+            {
+                var anim = rig.FindChildren("*", "AnimationPlayer", true, false)
+                    .OfType<AnimationPlayer>().FirstOrDefault();
+                if (anim is not null)
+                {
+                    _rigNode = rig;
+                    _modelRoot.AddChild(rig);
+                    _beastAnim = new TripoBeastAnimator(def, rig, anim);
+                }
+                else
+                {
+                    rig.Free();
+                    rig = null;
+                }
+            }
+        }
+
+        if (rig is null)
+        {
+            rig = LoadModelScene($"beast_{def.Id}");
+            if (rig is null) return;
+            _rigNode = rig;
+            _modelRoot.AddChild(rig);
+            _beastAnim = new BeastAnimator(def.Id, rig);
+        }
 
         // Ground attack telegraph matching BeastAreaShape (Lane / Circle / Sector)
         var teleColor = Color.FromHtml(def.ColorHex);
