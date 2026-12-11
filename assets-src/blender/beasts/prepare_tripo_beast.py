@@ -24,8 +24,10 @@ SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+from anim_avian import synthesize_avian_clips
 from anim_octopod import synthesize_octopod_clips
 from anim_quadruped import detect_quadruped_forward, synthesize_quadruped_clips
+from anim_serpentine import synthesize_serpentine_clips
 from anim_utils import find_root_bone
 
 
@@ -157,6 +159,10 @@ def build(
     existing_names = set()
     if morphology == "octopod":
         actions = synthesize_octopod_clips(rig, existing_names, fwd, mins, maxs, species)
+    elif morphology == "avian":
+        actions = synthesize_avian_clips(rig, existing_names, fwd, mins, maxs, species)
+    elif morphology == "serpentine":
+        actions = synthesize_serpentine_clips(rig, existing_names, fwd, mins, maxs, species)
     else:
         actions = synthesize_quadruped_clips(rig, existing_names, fwd, mins, maxs, species)
 
