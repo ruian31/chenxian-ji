@@ -5,6 +5,7 @@ namespace ChenxianJi.Client;
 
 public sealed partial class ActorVisual : Node3D
 {
+    private const float HumanNameHeight = 2.36f;
     private static readonly Dictionary<string, PackedScene?> ModelCache = [];
 
     private readonly Node3D _modelRoot = new();
@@ -90,7 +91,7 @@ public sealed partial class ActorVisual : Node3D
             MountBeastRig(_beastDef!);
         }
 
-        var labelY = _isDummy ? 3.15f : _isBeast ? BeastLabelHeight(_beastDef!.Id) : 2.36f;
+        var labelY = _isDummy ? 3.15f : _isBeast ? BeastLabelHeight(_beastDef!.Id) : HumanNameHeight;
         _nameLabel.Position = new Vector3(0, labelY, 0);
         _nameLabel.Font = font;
         _nameLabel.FontSize = _isBeast ? 26 : 28;
@@ -536,6 +537,7 @@ public sealed partial class ActorVisual : Node3D
         ApplySwimmingPose(dt, moving, nextYaw);
         AnimateSword(dt, stride, breath);
         AnimateMortalWork(dt);
+        UpdateTripoPreview(moveSpeed, nextYaw);
     }
 
     private void AnimateBeast(float dt, float moving, float nextYaw)

@@ -87,12 +87,15 @@ public sealed partial class GameMain : Node3D
     private bool _autoDemoSkill;
     private bool _autoShowcaseVfx;
     private bool _autoConnect;
+    private bool _showTripoPreview;
     private float _reconnectCooldown;
     private bool _didAutoSwitch;
     private bool _didDemoSkill;
 
     public override void _Ready()
     {
+        var initArgs = OS.GetCmdlineUserArgs();
+        _showTripoPreview = ActorVisual.HasTripoPreviewAsset && !initArgs.Contains("--no-tripo-preview");
         _sanctuary = WorldBuilder.BuildSanctuary(_font);
         AddChild(_sanctuary.LightingRoot);
         AddChild(_sanctuary.Root);
@@ -263,6 +266,15 @@ public sealed partial class GameMain : Node3D
                 case Key.Shift when !IsAnyModalOpen(): _queuedAction = ActionKind.ToggleFlight; break;
                 case Key.Space when !IsAnyModalOpen(): _queuedAction = ActionKind.Dodge; break;
                 case Key.C when !IsAnyModalOpen(): ResetCameraOrbit(); break;
+                case Key.F8 when !IsAnyModalOpen() && _visuals.TryGetValue(_net.LocalPlayerId, out var localVisual):
+                    if (localVisual.SetTripoPreview(!_showTripoPreview))
+                        _showTripoPreview = !_showTripoPreview;
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.F9 when _showTripoPreview && !IsAnyModalOpen() && _visuals.TryGetValue(_net.LocalPlayerId, out var castVisual):
+                    castVisual.PlayTripoCast(fastCombat: false);
+                    GetViewport().SetInputAsHandled();
+                    break;
                 case Key.F: HandleInteractKey(); break;
             }
         }
@@ -755,6 +767,8 @@ public sealed partial class GameMain : Node3D
                 visual = new ActorVisual { Name = $"Actor_{actor.Id}" };
                 _actorsRoot.AddChild(visual);
                 visual.Init(actor, position, isLocal, _font);
+                if (isLocal && _showTripoPreview)
+                    _showTripoPreview = visual.SetTripoPreview(true);
                 _visuals[actor.Id] = visual;
             }
             else
@@ -771,7 +785,17 @@ public sealed partial class GameMain : Node3D
         }
 
         while (_net.IncomingEvents.Count > 0)
-            _vfx.Spawn(_net.IncomingEvents.Dequeue());
+        {
+            var evt = _net.IncomingEvents.Dequeue();
+            _vfx.Spawn(evt);
+            if (_showTripoPreview
+                && evt.SourceActorId == _net.LocalPlayerId
+                && evt.Kind is ActionKind.CastSpell or ActionKind.RingBell or ActionKind.MyriadSwords
+                && _visuals.TryGetValue(_net.LocalPlayerId, out var castingVisual))
+            {
+                castingVisual.PlayTripoCast(fastCombat: true);
+            }
+        }
 
         _hasLocalPlayer = localActor is not null;
         if (snap.Zone == ZoneId.Sanctuary) UpdateFishingVisuals(localActor);
@@ -1054,7 +1078,9 @@ public sealed partial class GameMain : Node3D
         _elementLabel.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
         rightHints.AddChild(_elementLabel);
 
-        var keyHint = CreateLabel("中键寻路 · WASD 移动 · 右键拖动镜头 · F 交互", 12, new Color(0.88f, 0.90f, 0.94f));
+        var controls = "中键寻路 · WASD 移动 · 右键拖动镜头 · F 交互";
+        if (ActorVisual.HasTripoPreviewAsset) controls += "\nF8 切换角色外观 · F9 施法预览";
+        var keyHint = CreateLabel(controls, 12, new Color(0.88f, 0.90f, 0.94f));
         keyHint.HorizontalAlignment = HorizontalAlignment.Right;
         keyHint.AddThemeConstantOverride("outline_size", 4);
         keyHint.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.09f, 0.14f, 0.85f));
